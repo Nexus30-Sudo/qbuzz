@@ -241,8 +241,9 @@ export default function CampaignPage() {
       </p>
       {data.demoMode ? (
         <Alert tone="info" title="Demo campaign" className="mb-6">
-          Prize stock is simulated and wins are not redeemable yet. Real rewards and staff
-          redemption come in a later release.
+          Prize stock is simulated. Wins give practice vouchers that your staff can redeem in the
+          QBUZZ Counter app, to rehearse before going live. Real rewards need customer verification,
+          which comes in a later release.
         </Alert>
       ) : null}
       {actionError === null ? null : (

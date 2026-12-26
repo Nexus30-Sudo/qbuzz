@@ -21,7 +21,7 @@ export const STATUS_TONES: Record<CampaignStatus, Tone> = {
 };
 
 /** Shown to customers on every demo campaign (all campaigns until real rewards ship). */
-export const DEMO_NOTICE = 'Demo campaign: prizes are for testing and can’t be redeemed yet.';
+export const DEMO_NOTICE = 'Demo campaign: vouchers are for practice, not real rewards.';
 
 /** Where customers land after scanning. */
 export function customerUrl(code: string): string {

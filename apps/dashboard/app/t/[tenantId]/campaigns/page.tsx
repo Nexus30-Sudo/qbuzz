@@ -32,7 +32,7 @@ export default function CampaignsPage() {
     <>
       <PageHeader
         title="Campaigns"
-        description="QR campaigns your customers play. Sprint 1 runs Spin & Win in demo mode: prize stock is simulated and nothing is redeemable yet."
+        description="QR campaigns your customers play. Spin & Win runs in demo mode for now: prize stock is simulated and wins give practice vouchers, not real rewards."
         actions={canEdit ? <Button onClick={newCampaign}>New campaign</Button> : undefined}
       />
       {campaigns.loading && campaigns.data === undefined ? (
