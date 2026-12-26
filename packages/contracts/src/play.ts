@@ -3,6 +3,7 @@
  * identified by an opaque http-only cookie, and every decision is made on the server.
  */
 import { z } from 'zod';
+import { CampaignAppearance } from './campaigns.js';
 import { Timestamp, Uuid } from './common.js';
 
 /** 128-bit codes, base64url without padding (22 characters). */
@@ -68,6 +69,8 @@ export const PlayView = z
       /** Empty until the campaign is published. */
       slices: z.array(PublicSlice),
     }),
+    /** Wheel style and celebration effects chosen by the business. */
+    appearance: CampaignAppearance,
     /** Today's session for this device, if any (lets the page resume after a reload). */
     play: PlaySession.nullable(),
   })

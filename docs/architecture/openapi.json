@@ -3831,6 +3831,200 @@
         ]
       }
     },
+    "/v1/tenants/{tenantId}/campaigns/{campaignId}/appearance": {
+      "put": {
+        "operationId": "campaigns.appearance",
+        "summary": "Change the wheel style and celebration effects",
+        "description": "Allowed until the campaign ends, including while it is live: the look never changes odds, prizes or stock. Audited.",
+        "tags": [
+          "Campaigns"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "x-qbuzz-client",
+            "in": "header",
+            "required": true,
+            "description": "Which web app is calling; selects the matching session cookie.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dashboard"
+              ]
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": true,
+            "description": "CSRF token from the session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "Current resource version as an ETag, e.g. \"3\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAppearanceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also returned for tenants you are not a member of)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the current state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match did not match the current version",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match header required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-qbuzz-auth": "tenant",
+        "x-qbuzz-permission": "campaign.edit",
+        "x-qbuzz-clients": [
+          "dashboard"
+        ]
+      }
+    },
     "/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes": {
       "get": {
         "operationId": "qr-codes.list",
@@ -4849,6 +5043,51 @@
         ],
         "additionalProperties": false
       },
+      "BrandColors": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "second": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "highlight": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [
+          "main",
+          "second",
+          "highlight"
+        ],
+        "additionalProperties": false
+      },
+      "BrandColorsInput": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "second": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "highlight": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [
+          "main",
+          "second",
+          "highlight"
+        ]
+      },
       "Campaign": {
         "type": "object",
         "properties": {
@@ -4967,6 +5206,9 @@
               "$ref": "#/components/schemas/CampaignPrize"
             }
           },
+          "appearance": {
+            "$ref": "#/components/schemas/CampaignAppearance"
+          },
           "stats": {
             "type": "object",
             "properties": {
@@ -5017,12 +5259,84 @@
           "endedAt",
           "spinWin",
           "prizes",
+          "appearance",
           "stats",
           "version",
           "createdAt",
           "updatedAt"
         ],
         "additionalProperties": false
+      },
+      "CampaignAppearance": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "royal",
+              "neon",
+              "festive",
+              "cosmic",
+              "luxe",
+              "classic",
+              "brand"
+            ]
+          },
+          "effects": {
+            "$ref": "#/components/schemas/CelebrationEffects"
+          },
+          "shine": {
+            "type": "string",
+            "enum": [
+              "glossy",
+              "soft",
+              "flat"
+            ]
+          },
+          "brand": {
+            "$ref": "#/components/schemas/BrandColors"
+          }
+        },
+        "required": [
+          "style",
+          "effects"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignAppearanceInput": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "royal",
+              "neon",
+              "festive",
+              "cosmic",
+              "luxe",
+              "classic",
+              "brand"
+            ]
+          },
+          "effects": {
+            "$ref": "#/components/schemas/CelebrationEffectsInput"
+          },
+          "shine": {
+            "type": "string",
+            "enum": [
+              "glossy",
+              "soft",
+              "flat"
+            ]
+          },
+          "brand": {
+            "$ref": "#/components/schemas/BrandColorsInput"
+          }
+        },
+        "required": [
+          "style",
+          "effects"
+        ]
       },
       "CampaignPrize": {
         "type": "object",
@@ -5071,6 +5385,53 @@
           "action"
         ]
       },
+      "CelebrationEffects": {
+        "type": "object",
+        "properties": {
+          "lights": {
+            "type": "boolean"
+          },
+          "confetti": {
+            "type": "boolean"
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "vibration": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lights",
+          "confetti",
+          "sound",
+          "vibration"
+        ],
+        "additionalProperties": false
+      },
+      "CelebrationEffectsInput": {
+        "type": "object",
+        "properties": {
+          "lights": {
+            "type": "boolean"
+          },
+          "confetti": {
+            "type": "boolean"
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "vibration": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lights",
+          "confetti",
+          "sound",
+          "vibration"
+        ]
+      },
       "CreateCampaignRequest": {
         "type": "object",
         "properties": {
@@ -5090,6 +5451,9 @@
           },
           "spinWin": {
             "$ref": "#/components/schemas/SpinWinSetup"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/CampaignAppearanceInput"
           },
           "startsAt": {
             "anyOf": [
@@ -5994,6 +6358,9 @@
             ],
             "additionalProperties": false
           },
+          "appearance": {
+            "$ref": "#/components/schemas/CampaignAppearance"
+          },
           "play": {
             "anyOf": [
               {
@@ -6010,6 +6377,7 @@
           "location",
           "campaign",
           "game",
+          "appearance",
           "play"
         ],
         "additionalProperties": false

@@ -13,7 +13,13 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "catalog:",
+    "@fontsource/anton": "catalog:",
+    "@fontsource/baloo-2": "catalog:",
+    "@fontsource/fredoka": "catalog:",
     "@fontsource/noto-sans-tamil": "catalog:",
+    "@fontsource/playfair-display": "catalog:",
+    "@fontsource/space-grotesk": "catalog:",
+    "@fontsource/unbounded": "catalog:",
     "@qbuzz/contracts": "workspace:*",
     "@qbuzz/ui": "workspace:*",
     "next": "catalog:",

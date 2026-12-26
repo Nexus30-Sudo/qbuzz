@@ -5,6 +5,24 @@ versions follow [SemVer](https://semver.org/) once releases start.
 
 ## [Unreleased]
 
+### Added — Wheel styles (2026-12-26)
+
+- Six Spin & Win wheel styles approved in the design review: Royal Gold, Neon Carnival, Festive Marigold, Cosmic
+  Aurora, Midnight Luxe and QBUZZ Classic, each with its own wheel, pointer, lights, fonts and page.
+- Celebration effects a business can switch on or off: chasing lights, confetti, sound (customers can mute) and
+  vibration. People who prefer reduced motion get the result straight away, with no confetti.
+- Customer page `/q/{code}` drawn in the campaign's style: themed title, Spin button, result card and chances sheet.
+- Dashboard: style cards in the campaign builder, a Wheel style page, and "Preview on a phone" with a practice spin.
+- API: `PUT /v1/tenants/{tenantId}/campaigns/{campaignId}/appearance` (If-Match, audited, closed once a campaign ends);
+  the public play view returns the style (ADR 0014).
+- `PlayStage`, themed `SpinWheel`, confetti and sound helpers in `@qbuzz/ui/spin-wheel`; `put()` in the API client.
+- "Your brand colours": a seventh style built from a business's main, second and highlight colours. Colours that would
+  make text hard to read are used a shade darker, and the dashboard says which. Stored as `appearance.brand`
+  (migration 0004), kept when another style is chosen.
+- Light wheel labels get a thin outline where the wheel's shine could make them hard to read; the last slice never
+  shares the first slice's colour (Royal Gold gets a wine closing slice).
+- Shine level: a business picks Glossy (default), Soft or Flat for its wheel (`appearance.shine`, migration 0005).
+
 ### Added — Sprint 1: demo Spin & Win campaign (2026-12-26)
 
 - Campaigns with a Spin & Win wheel builder (live preview, odds must total 100%, no-prize fallback), demo prize stock,

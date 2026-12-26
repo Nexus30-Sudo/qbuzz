@@ -1,17 +1,37 @@
 'use client';
 
-import type { Campaign, Location } from '@qbuzz/contracts';
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_SPIN_DURATION_MS,
+  type Campaign,
+  type CampaignAppearance,
+  type Location,
+} from '@qbuzz/contracts';
 import { Alert, Button, Card, CardHeader, PageHeader, SelectField, TextField, cn } from '@qbuzz/ui';
 import { ApiError } from '@qbuzz/ui/api';
 import { useResource, useSession } from '@qbuzz/ui/session';
-import { SpinWheel } from '@qbuzz/ui/spin-wheel';
+import {
+  sliceSwatch,
+  SpinWheel,
+  stageThemeFor,
+  STYLE_INFO,
+  wheelThemeFor,
+} from '@qbuzz/ui/spin-wheel';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { PhonePreview } from '../../../../../components/phone-preview';
+import {
+  BrandColorFields,
+  CelebrationChoices,
+  ShineChoices,
+  WheelStyleChoices,
+  withStyle,
+} from '../../../../../components/wheel-style-picker';
 import {
   defaultSlices,
+  DEMO_NOTICE,
   newSliceId,
-  sliceColors,
   toBasisPoints,
   toSpinWinSetup,
   type Page,
@@ -24,7 +44,7 @@ const MAX_SLICES = 12;
 export default function NewCampaignPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const router = useRouter();
-  const { api } = useSession();
+  const { api, state } = useSession();
   const locations = useResource(`locations:${tenantId}`, () =>
     api.get<Page<Location>>(`/v1/tenants/${tenantId}/locations?status=active&limit=100`),
   );
@@ -32,6 +52,11 @@ export default function NewCampaignPage() {
   const [locationId, setLocationId] = useState('');
   const [slices, setSlices] = useState<SliceDraft[]>(defaultSlices);
   const [fallbackId, setFallbackId] = useState('');
+  const [appearance, setAppearance] = useState<CampaignAppearance>(() => ({
+    style: DEFAULT_APPEARANCE.style,
+    effects: { ...DEFAULT_APPEARANCE.effects },
+    shine: 'glossy',
+  }));
   // One key per attempt: a double-click or retry cannot create two campaigns.
   const [idempotencyKey, setIdempotencyKey] = useState(() => api.newIdempotencyKey());
   const [busy, setBusy] = useState(false);
@@ -45,7 +70,13 @@ export default function NewCampaignPage() {
     : (noPrizeSlices[0]?.id ?? '');
   const total = slices.reduce((sum, slice) => sum + (toBasisPoints(slice.chance) || 0), 0);
   const totalOk = total === 10_000;
-  const colors = sliceColors(slices);
+  const wheelTheme = wheelThemeFor(appearance.style, appearance.brand);
+  const wheelSlices = slices.map((slice) => ({ id: slice.id, label: slice.label || '…' }));
+  const tenantName =
+    state.status === 'signed-in'
+      ? (state.session.memberships.find((m) => m.tenantId === tenantId)?.tenantName ?? '')
+      : '';
+  const locationName = activeLocations.find((item) => item.id === chosenLocation)?.name ?? '';
 
   function update(id: string, change: Partial<SliceDraft>) {
     setSlices((current) =>
@@ -65,6 +96,7 @@ export default function NewCampaignPage() {
           locationId: chosenLocation,
           gameType: 'spin-win',
           spinWin: toSpinWinSetup(slices, fallback),
+          appearance,
         },
         { idempotencyKey },
       );
@@ -182,7 +214,9 @@ export default function NewCampaignPage() {
                         <span
                           aria-hidden="true"
                           className="size-5 rounded-full border border-line"
-                          style={{ backgroundColor: colors[index] }}
+                          style={{
+                            backgroundColor: sliceSwatch(wheelTheme, index, slices.length),
+                          }}
                         />
                         <Button
                           type="button"
@@ -242,6 +276,57 @@ export default function NewCampaignPage() {
               />
             </div>
           </Card>
+          <Card>
+            <CardHeader
+              title="Look and feel"
+              description="How the wheel looks and feels to customers. Odds, prizes and stock stay exactly the same whichever style you choose."
+            />
+            <div className="flex flex-col gap-6 p-5">
+              <WheelStyleChoices
+                value={appearance.style}
+                onChange={(style) => setAppearance((current) => withStyle(current, style))}
+                slices={wheelSlices}
+                brand={appearance.brand}
+                shine={appearance.shine ?? 'glossy'}
+              />
+              {appearance.style === 'brand' && appearance.brand !== undefined ? (
+                <div className="border-t border-line pt-5">
+                  <h3 className="mb-1 text-base font-bold text-ink">Your brand colours</h3>
+                  <BrandColorFields
+                    value={appearance.brand}
+                    onChange={(brand) => setAppearance((current) => ({ ...current, brand }))}
+                  />
+                </div>
+              ) : null}
+              <div className="border-t border-line pt-5">
+                <h3 className="text-base font-bold text-ink">Shine</h3>
+                <p className="mt-1 mb-3 text-sm text-ink-muted">
+                  How shiny the wheel looks. Words stay easy to read at every level: a thin outline
+                  appears only where the shine needs it.
+                </p>
+                <div className="max-w-sm">
+                  <ShineChoices
+                    value={appearance.shine ?? 'glossy'}
+                    onChange={(shine) => setAppearance((current) => ({ ...current, shine }))}
+                    style={appearance.style}
+                    brand={appearance.brand}
+                    slices={wheelSlices}
+                  />
+                </div>
+              </div>
+              <div className="border-t border-line pt-5">
+                <h3 className="text-base font-bold text-ink">Celebration</h3>
+                <p className="mt-1 mb-3 text-sm text-ink-muted">
+                  What happens around the spin. Customers who prefer less motion always get a calm
+                  version.
+                </p>
+                <CelebrationChoices
+                  value={appearance.effects}
+                  onChange={(effects) => setAppearance((current) => ({ ...current, effects }))}
+                />
+              </div>
+            </div>
+          </Card>
           <div>
             <Button type="submit" loading={busy} disabled={!totalOk || name.trim().length < 2}>
               Create draft
@@ -252,17 +337,38 @@ export default function NewCampaignPage() {
         <aside className="lg:sticky lg:top-6 lg:self-start">
           <Card>
             <CardHeader title="Preview" description="What customers will see" />
-            <div className="p-5">
-              <SpinWheel
-                label="Wheel preview"
-                rotation={0}
-                spinning={false}
-                durationMs={4000}
-                slices={slices.map((slice, index) => ({
+            <div className="flex flex-col gap-4 p-5">
+              <div
+                className="flex items-center justify-center rounded-xl p-5"
+                style={{ background: stageThemeFor(appearance.style, appearance.brand).background }}
+              >
+                <SpinWheel
+                  wheelStyle={appearance.style}
+                  {...(appearance.brand === undefined ? {} : { brandColors: appearance.brand })}
+                  shine={appearance.shine ?? 'glossy'}
+                  label="Wheel preview"
+                  rotation={0}
+                  spinning={false}
+                  durationMs={4000}
+                  slices={wheelSlices}
+                />
+              </div>
+              <p className="text-sm text-ink-muted">
+                Style:{' '}
+                <span className="font-semibold text-ink">{STYLE_INFO[appearance.style].name}</span>
+              </p>
+              <PhonePreview
+                appearance={appearance}
+                businessLine={[tenantName, locationName].filter(Boolean).join(' · ')}
+                title={name.trim() || 'Your campaign'}
+                slices={slices.map((slice) => ({
                   id: slice.id,
                   label: slice.label || '…',
-                  color: colors[index] ?? '#e2dfec',
+                  oddsPercent: (toBasisPoints(slice.chance) || 0) / 100,
+                  prizeName: slice.prizeName.trim() === '' ? null : slice.prizeName.trim(),
                 }))}
+                spinDurationMs={DEFAULT_SPIN_DURATION_MS}
+                notice={DEMO_NOTICE}
               />
             </div>
           </Card>

@@ -44,6 +44,10 @@ details and what is missing are in `current-sprint.md`.
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
 | QB-101 | Themes and assets (M02) | P1 | Given a theme, when previewed and published, then renderings match; uploads are type/size-checked, private per tenant; colours failing AA are rejected or corrected |
+
+QB-101 progress (PR #3): seven wheel styles, including merchant brand colours (corrected to stay readable), a shine
+level, celebration effects, a style page and a phone preview that renders the same screen customers see (ADR 0014). Not
+started: asset uploads.
 | QB-102 | Experience drafts and versions (M03 linear) | P0 | Typed nodes with schema validation; `PATCH draft` needs `If-Match`; publish freezes an immutable version; rollback creates a new version from an old one |
 | QB-103 | Review-link independence rule | P0 | Given a flow, when a condition references rating/game/reward before a review-link node, then publish fails with a clear error |
 

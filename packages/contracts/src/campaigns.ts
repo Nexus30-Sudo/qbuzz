@@ -33,6 +33,9 @@ export const PrizeInput = z
   .meta({ id: 'PrizeInput' });
 export type PrizeInput = z.infer<typeof PrizeInput>;
 
+/** How long the wheel spins when a campaign does not set it. */
+export const DEFAULT_SPIN_DURATION_MS = 4000;
+
 /** How the dashboard describes a wheel: prizes are written inline on their slices. */
 export const SpinWinSetup = z
   .object({
@@ -42,10 +45,88 @@ export const SpinWinSetup = z
       .max(12),
     /** Shown when the drawn prize has no stock left; must be a no-prize slice. */
     fallbackSliceId: SliceId,
-    spinDurationMs: z.int().min(1500).max(8000).default(4000),
+    spinDurationMs: z.int().min(1500).max(8000).default(DEFAULT_SPIN_DURATION_MS),
   })
   .meta({ id: 'SpinWinSetup' });
 export type SpinWinSetup = z.input<typeof SpinWinSetup>;
+
+/** Wheel styles a business can pick (canvas-approved designs). Odds and prizes never depend on it. */
+export const WHEEL_STYLES = [
+  'royal',
+  'neon',
+  'festive',
+  'cosmic',
+  'luxe',
+  'classic',
+  'brand',
+] as const;
+export const WheelStyle = z.enum(WHEEL_STYLES);
+
+/** How shiny the wheel looks. Absent means glossy (the look campaigns had before this choice). */
+export const WHEEL_SHINES = ['glossy', 'soft', 'flat'] as const;
+export const WheelShine = z.enum(WHEEL_SHINES);
+export type WheelShine = z.infer<typeof WheelShine>;
+export type WheelStyle = z.infer<typeof WheelStyle>;
+
+/**
+ * Wheel style plus what happens around the spin. Customers who prefer reduced motion always get the
+ * calm version. The brand style needs the business's three colours; they are kept when another
+ * style is chosen, so switching back restores them. Requests and responses get separately named
+ * copies for OpenAPI.
+ */
+function appearanceSchema(suffix: '' | 'Input') {
+  const effects = z
+    .object({
+      lights: z.boolean(),
+      confetti: z.boolean(),
+      sound: z.boolean(),
+      vibration: z.boolean(),
+    })
+    .meta({ id: `CelebrationEffects${suffix}` });
+  const brand = z
+    .object({
+      /** Slices and frame. */
+      main: HexColor,
+      /** Every other slice. */
+      second: HexColor,
+      /** Lights, pointer and Spin buttons. */
+      highlight: HexColor,
+    })
+    .meta({ id: `BrandColors${suffix}` });
+  const appearance = z
+    .object({ style: WheelStyle, effects, shine: WheelShine.optional(), brand: brand.optional() })
+    .superRefine((value, context) => {
+      if (value.style === 'brand' && value.brand === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['brand'],
+          message: 'Pick your three brand colours',
+        });
+      }
+    })
+    .meta({ id: `CampaignAppearance${suffix}` });
+  return { effects, brand, appearance };
+}
+const appearanceOut = appearanceSchema('');
+export const CelebrationEffects = appearanceOut.effects;
+export type CelebrationEffects = z.infer<typeof CelebrationEffects>;
+export const BrandColors = appearanceOut.brand;
+export type BrandColors = z.infer<typeof BrandColors>;
+export const CampaignAppearance = appearanceOut.appearance;
+export type CampaignAppearance = z.infer<typeof CampaignAppearance>;
+export const CampaignAppearanceInput = appearanceSchema('Input').appearance;
+
+export const DEFAULT_APPEARANCE: CampaignAppearance = {
+  style: 'classic',
+  effects: { lights: true, confetti: true, sound: true, vibration: true },
+};
+
+/** Starting colours when a business first picks the brand style (from the approved design). */
+export const DEFAULT_BRAND_COLORS: BrandColors = {
+  main: '#0f766e',
+  second: '#f97362',
+  highlight: '#facc15',
+};
 
 export const CampaignPrize = z
   .object({
@@ -82,6 +163,7 @@ export const Campaign = z
       spinDurationMs: z.int(),
     }),
     prizes: z.array(CampaignPrize),
+    appearance: CampaignAppearance,
     stats: z.object({ plays: z.int(), wins: z.int() }),
     version: z.int(),
     createdAt: Timestamp,
@@ -101,6 +183,8 @@ export const CreateCampaignRequest = z
     locationId: Uuid,
     gameType: z.literal('spin-win'),
     spinWin: SpinWinSetup,
+    /** Defaults to QBUZZ Classic with every effect on. */
+    appearance: CampaignAppearanceInput.optional(),
     ...Window,
   })
   .meta({ id: 'CreateCampaignRequest' });

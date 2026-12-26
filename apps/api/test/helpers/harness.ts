@@ -85,6 +85,10 @@ export class Browser {
     return this.withWriteHeaders(request(this.server).patch(path), headers).send(body);
   }
 
+  put(path: string, body: object, headers: Record<string, string> = {}) {
+    return this.withWriteHeaders(request(this.server).put(path), headers).send(body);
+  }
+
   private withWriteHeaders(test: request.Test, headers: Record<string, string>) {
     let result = test
       .set('Cookie', this.cookie)

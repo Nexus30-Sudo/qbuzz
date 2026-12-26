@@ -38,6 +38,18 @@ describe('API client', () => {
     expect(calls[1]?.init.credentials).toBe('same-origin');
   });
 
+  it('sends PUT with its body, CSRF token and If-Match', async () => {
+    const calls = stubFetch(200, { id: 'c' });
+    const api = createApiClient({ client: 'dashboard' });
+    api.setCsrfToken('csrf-9');
+    await api.put('/v1/tenants/t/campaigns/c/appearance', { style: 'royal' }, { ifMatch: 7 });
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(calls[0]?.init.method).toBe('PUT');
+    expect(calls[0]?.init.body).toBe('{"style":"royal"}');
+    expect(headers['x-csrf-token']).toBe('csrf-9');
+    expect(headers['If-Match']).toBe('"7"');
+  });
+
   it('turns problem details into ApiError with field messages', async () => {
     stubFetch(422, {
       type: 'urn:qbuzz:problem:validation_failed',

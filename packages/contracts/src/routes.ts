@@ -11,6 +11,7 @@ import { AuditEvent, PlatformAuditEvent } from './audit.js';
 import { LoginRequest, SessionResponse, type ClientApp } from './auth.js';
 import {
   Campaign,
+  CampaignAppearanceInput,
   CampaignListQuery,
   CampaignParams,
   CampaignTransitionRequest,
@@ -531,6 +532,24 @@ export const routes = {
     ifMatch: true,
     params: CampaignParams,
     body: CampaignTransitionRequest,
+    successStatus: 200,
+    response: Campaign,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+  campaignsAppearance: defineRoute({
+    id: 'campaigns.appearance',
+    method: 'PUT',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}/appearance',
+    summary: 'Change the wheel style and celebration effects',
+    description:
+      'Allowed until the campaign ends, including while it is live: the look never changes odds, prizes or stock. Audited.',
+    tags: ['Campaigns'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.edit',
+    ifMatch: true,
+    params: CampaignParams,
+    body: CampaignAppearanceInput,
     successStatus: 200,
     response: Campaign,
     errors: [401, 403, 404, 409, 412, 422, 428],

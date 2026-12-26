@@ -77,3 +77,33 @@
     }
   }
 }
+
+/* Spin & Win stage: the result card rises in, a shine sweeps across it, background sparkles twinkle.
+   The reduced-motion rule above shortens all of them to nothing. */
+@keyframes qbz-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes qbz-shine {
+  from {
+    left: -70%;
+  }
+  to {
+    left: 130%;
+  }
+}
+@keyframes qbz-twinkle {
+  0%,
+  100% {
+    opacity: var(--qbz-opacity, 1);
+  }
+  50% {
+    opacity: calc(var(--qbz-opacity, 1) * 0.3);
+  }
+}

@@ -1,6 +1,14 @@
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource/noto-sans-tamil/400.css';
 import '@fontsource/noto-sans-tamil/600.css';
+// Wheel styles: each loads only when a page uses it.
+import '@fontsource/anton/400.css';
+import '@fontsource/baloo-2/800.css';
+import '@fontsource/fredoka/700.css';
+import '@fontsource/playfair-display/700-italic.css';
+import '@fontsource/playfair-display/700.css';
+import '@fontsource/space-grotesk/700.css';
+import '@fontsource/unbounded/800.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';

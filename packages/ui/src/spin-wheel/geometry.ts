@@ -47,11 +47,35 @@ export function labelPlacement(
  * Clockwise wheel rotation that stops with the centre of slice `index` under the pointer, at least
  * `turns` full turns beyond `from` (so every spin visibly moves forward).
  */
-export function rotationFor(index: number, count: number, from = 0, turns = 5): number {
-  const target = (360 - (((index + 0.5) * sliceAngle(count)) % 360)) % 360;
+export function rotationFor(
+  index: number,
+  count: number,
+  from = 0,
+  turns = 5,
+  pointerAngle = 0,
+): number {
+  const target = (((pointerAngle - (index + 0.5) * sliceAngle(count)) % 360) + 360) % 360;
   const start = from + turns * 360;
   const offset = (((target - (start % 360)) % 360) + 360) % 360;
   return start + offset;
+}
+
+/** Point at `angle` degrees clockwise from 12 o'clock, `radius` from a centre at 0,0. */
+export function pointAt(angle: number, radius: number): [number, number] {
+  const radians = (angle * Math.PI) / 180;
+  return [round(radius * Math.sin(radians)), round(-radius * Math.cos(radians))];
+}
+
+/** Slice `index` of `count` around a centre at 0,0 (slice 0 starts at 12 o'clock). */
+export function wedgePath(index: number, count: number, radius: number): string {
+  const angle = sliceAngle(count);
+  const [x1, y1] = pointAt(index * angle, radius);
+  const [x2, y2] = pointAt((index + 1) * angle, radius);
+  return `M 0 0 L ${x1} ${y1} A ${radius} ${radius} 0 ${angle > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
+}
+
+export function circlePath(x: number, y: number, r: number): string {
+  return `M ${round(x - r)} ${round(y)} a ${r} ${r} 0 1 0 ${round(2 * r)} 0 a ${r} ${r} 0 1 0 ${round(-2 * r)} 0 Z`;
 }
 
 /** White or ink text, whichever reads better on the slice colour (WCAG relative luminance). */

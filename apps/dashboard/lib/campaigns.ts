@@ -20,6 +20,9 @@ export const STATUS_TONES: Record<CampaignStatus, Tone> = {
   ended: 'neutral',
 };
 
+/** Shown to customers on every demo campaign (all campaigns until real rewards ship). */
+export const DEMO_NOTICE = 'Demo campaign: prizes are for testing and can’t be redeemed yet.';
+
 /** Where customers land after scanning. */
 export function customerUrl(code: string): string {
   const base = process.env.NEXT_PUBLIC_CUSTOMER_URL ?? 'http://localhost:3000';

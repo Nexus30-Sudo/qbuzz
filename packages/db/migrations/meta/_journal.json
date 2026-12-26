@@ -22,6 +22,27 @@
       "when": 1798265518502,
       "tag": "0002_campaigns_and_play",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798270472886,
+      "tag": "0003_campaign_appearance",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798273302607,
+      "tag": "0004_brand_colours",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798293042421,
+      "tag": "0005_wheel_shine",
+      "breakpoints": true
     }
   ]
 }
