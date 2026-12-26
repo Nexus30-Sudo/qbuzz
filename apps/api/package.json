@@ -1,0 +1,53 @@
+{
+  "name": "@qbuzz/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QBUZZ modular-monolith REST API (NestJS).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "swc src -d dist --strip-leading-paths --config-file .swcrc",
+    "start": "node --enable-source-maps dist/main.js",
+    "dev": "node --watch --import @swc-node/register/esm-register src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests --exclude 'test/**/*.int.test.ts'",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-express": "catalog:",
+    "@nestjs/throttler": "catalog:",
+    "@qbuzz/auth": "workspace:*",
+    "@qbuzz/contracts": "workspace:*",
+    "@qbuzz/db": "workspace:*",
+    "@qbuzz/telemetry": "workspace:*",
+    "cookie-parser": "catalog:",
+    "drizzle-orm": "catalog:",
+    "express": "catalog:",
+    "helmet": "catalog:",
+    "nestjs-pino": "catalog:",
+    "pg": "catalog:",
+    "pino": "catalog:",
+    "pino-http": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "catalog:",
+    "@qbuzz/config": "workspace:*",
+    "@swc-node/register": "catalog:",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/cookie-parser": "catalog:",
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@types/supertest": "catalog:",
+    "supertest": "catalog:",
+    "typescript": "catalog:",
+    "unplugin-swc": "catalog:",
+    "vitest": "catalog:"
+  }
+}

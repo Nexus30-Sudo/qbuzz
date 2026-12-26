@@ -1,0 +1,96 @@
+# Threat model
+
+Version 0.1 · 26 Dec 2026 · Method: STRIDE per component plus the plan's abuse cases (§10). Review at every phase gate
+and before the pilot. An **independent** security review is required before real customer data (plan §10, §11).
+
+## Assets
+
+Tenant business data; customer personal data (Phase 1+: phone/e-mail, consent, visits); reward inventory, vouchers and
+points (money-like value); staff accounts and sessions; platform staff accounts; audit logs; secrets (DB passwords,
+CSRF secret, provider keys).
+
+## Trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph Internet
+    C[Customer browser]:::u
+    S[Staff browser]:::u
+    B[Business browser]:::u
+    P[Platform staff browser]:::u
+    X[Attacker]:::x
+  end
+  subgraph Edge
+    W[Web apps ×5\nsame-origin /api proxy]
+  end
+  subgraph Core
+    A[API]
+    K[Worker]
+  end
+  subgraph Data
+    D[(PostgreSQL\nRLS)]
+  end
+  C & S & B & P & X --> W --> A --> D
+  K --> D
+  K -.-> V[[Third-party providers]]
+  classDef u fill:#eef;
+  classDef x fill:#fee;
+```
+
+Boundaries: browser ↔ web app (TLS, CSP, cookies); web app ↔ API (proxy, Origin, client header); API ↔ database (app
+role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
+
+## STRIDE analysis (Phase 0 scope)
+
+| Threat | Example | Controls in place | Status / remaining |
+| --- | --- | --- | --- |
+| **S**poofing — credential stuffing | Bots try leaked passwords | argon2id; generic errors; equal-time unknown-user path; per-account lockout with back-off; per-IP login limit (10/min) | ✅ tested. Remaining: MFA for privileged roles (QB-119), breached-password check (QB-128), distributed rate limits (QB-121) |
+| Spoofing — session theft | Stolen cookie reused | HttpOnly, SameSite=Lax, Secure + `__Host-` (prod), 256-bit token hashed at rest, idle/absolute expiry, revocation, client binding | ✅ tested. Remaining: session list + "sign out everywhere" (Phase 1) |
+| Spoofing — invitation token misuse | Forwarded link used by someone else | 256-bit single-use token, hashed, 7-day expiry, revocable, masked preview, existing accounts must sign in | ✅ tested. Remaining: e-mail delivery + e-mail verification (QB-120, QB-127) |
+| **T**ampering — cross-tenant writes | Change another tenant's location by id | Membership check per request; RLS WITH CHECK; explicit tenant filters; composite FKs | ✅ tested at API and DB layers |
+| Tampering — mass assignment / hidden fields | Send `tenantId`, `role` in bodies | Zod schemas whitelist inputs; tenant from path + membership; role changes owner-only | ✅ |
+| Tampering — lost updates | Two editors overwrite | `If-Match` + version | ✅ tested |
+| Tampering — audit log | Hide actions | Append-only: privileges revoked + trigger | ✅ tested |
+| **R**epudiation | "I never suspended that tenant" | Tenant + platform audit with actor, IP, user agent, trace id, reason | ✅ |
+| **I**nformation disclosure — tenant enumeration | Probe tenant ids | 404 for non-members; UUIDv7 ids are not secrets but access requires membership | ✅ |
+| Information disclosure — over-broad responses | Password hash leaks in JSON | Response serialised through contract schema (unknown fields stripped) | ✅ tested |
+| Information disclosure — logs | Tokens/e-mails in logs | pino redaction list (cookies, auth, CSRF, idempotency keys, passwords, tokens, e-mail, phone) | ✅ tested |
+| Information disclosure — caching | Shared caches store responses | `Cache-Control: no-store` on API | ✅ |
+| **D**enial of service | Flood login/preview | Per-IP limits; 100 kB body limit; statement timeout 15 s; pool limits | ✅ basic. Remaining: CDN/WAF, distributed limits |
+| **E**levation — privilege escalation | Admin promotes self to owner | `member.manage` owner-only; last-owner protection; platform routes need platform role and admin-client session | ✅ tested |
+| Elevation — client confusion | Dashboard session calls admin API | Sessions bound to client; per-client cookies | ✅ tested |
+| Elevation — CSRF | Malicious site posts with victim cookie | SameSite=Lax + CSRF HMAC token + Origin allow-list | ✅ tested |
+| Elevation — SQL injection | Crafted input | Parameterised queries (Drizzle); identifiers validated in bootstrap | ✅ |
+| Elevation — XSS | Script in names | React escapes output; CSP; no `dangerouslySetInnerHTML` | ⚠ CSP allows inline scripts (TD-02 → nonce CSP, QB-122) |
+
+## Abuse cases for later phases (plan §10)
+
+| Abuse | Planned controls | Phase |
+| --- | --- | --- |
+| Repeated spins / bot farms | Participation limits enforced in DB transactions, OTP for value rewards, rate limits per session/IP/device hint, anomaly alerts | 1 |
+| Forged scores / client-decided prizes | Server-assigned outcomes (SDK), seeded challenges, transcript validation, plausibility timing | 1–3 |
+| Stolen/shared vouchers | High-entropy tokens, branch checks, online redemption only, idempotent redeem, audit | 1 |
+| Staff abuse | Branch scope, cashier cannot edit value, void approval, audit, reconciliation exports | 1 |
+| Self-referrals | Verified identity, caps, qualifying event | 2 |
+| Forged purchase events / webhook replay | Signature verification, unique provider event ids, sandbox | 2–3 |
+| Image/file uploads | Type/size validation, malware scan, private storage, CDN for approved assets only | 1–2 |
+| Spam via forms | Rate limits, honeypot/bot checks, duplicate policy | 1 |
+| Review gating | Builder validator forbids conditioning review link | 1 |
+| Account takeover of owners | MFA, session management, new-device alerts | 1 |
+| AI prompt injection / data leakage | Human approval, redaction, tenant isolation, output filtering | 4 |
+
+## Security requirements checklist (ASVS-inspired, Phase 0)
+
+- [x] Passwords hashed with argon2id; policy by length; lockout
+- [x] Session tokens random, hashed, expiring, revocable; cookie flags
+- [x] CSRF protection for cookie-authenticated writes
+- [x] Authorisation on every route, deny by default, tested matrix
+- [x] Tenant isolation in DB (RLS) and app
+- [x] Input validation and output whitelisting
+- [x] Security headers (helmet on API; CSP, frame denial, nosniff, referrer and permissions policies on web)
+- [x] Secrets via environment only; `.env` ignored; gitleaks in CI; production refuses local default DB passwords
+- [x] Dependency audit in CI (no known high/critical at time of writing)
+- [ ] MFA for privileged roles (Phase 1, before real tenants)
+- [ ] Nonce-based CSP (Phase 1)
+- [ ] Centralised monitoring and alerting (with hosting)
+- [ ] Independent penetration test before pilot

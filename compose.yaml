@@ -1,0 +1,40 @@
+# Local development services. Ports bind to 127.0.0.1 only.
+# The default password is a LOCAL-ONLY value matching .env.example; never reuse it elsewhere.
+#
+#   docker compose up -d          # PostgreSQL
+#   docker compose --profile cache up -d   # also Redis (used from Phase 1 for rate limits/cache)
+#
+# Object storage (S3-compatible) and a local mail catcher are added with the Phase 1 features that
+# need them, so their image choice is reviewed then.
+name: qbuzz
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    profiles: [cache]
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

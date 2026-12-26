@@ -1,0 +1,75 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Native/build-script dependencies that are allowed to run install scripts (pnpm 10 blocks them by default).
+onlyBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+  - sharp
+  - unrs-resolver
+
+# One version of each shared dependency across the monorepo. Reference with "catalog:".
+catalog:
+  # Tooling
+  typescript: 6.0.3
+  turbo: 2.11.17
+  prettier: 3.10.3
+  eslint: 9.39.5
+  '@eslint/js': 9.39.5
+  typescript-eslint: 8.77.0
+  globals: 17.15.1
+  '@next/eslint-plugin-next': 16.5.3
+  eslint-plugin-react-hooks: 7.1.1
+  eslint-plugin-jsx-a11y: 6.10.2
+  vitest: 5.1.2
+  '@vitest/coverage-v8': 5.1.2
+  unplugin-swc: 2.0.0
+  '@swc/core': 1.16.32
+  '@swc/cli': 0.8.2
+  '@swc-node/register': 1.12.1
+  tsx: 4.23.16
+  fast-check: 5.0.1
+  '@types/node': 22.20.8
+  # Shared runtime
+  zod: 4.6.7
+  uuid: 14.0.3
+  pino: 10.4.0
+  # Database
+  drizzle-orm: 0.45.4
+  drizzle-kit: 0.31.11
+  pg: 8.23.1
+  '@types/pg': 8.23.1
+  # API
+  '@nestjs/common': 12.7.6
+  '@nestjs/core': 12.7.6
+  '@nestjs/platform-express': 12.7.6
+  '@nestjs/testing': 12.7.6
+  '@nestjs/throttler': 6.8.0
+  nestjs-pino: 5.3.2
+  pino-http: 11.0.0
+  reflect-metadata: 0.2.2
+  rxjs: 7.8.2
+  helmet: 9.0.0
+  cookie-parser: 1.4.7
+  '@types/cookie-parser': 1.4.10
+  '@types/express': 5.0.6
+  express: 5.3.0
+  supertest: 7.3.2
+  '@types/supertest': 7.2.0
+  '@node-rs/argon2': 2.2.2
+  # Web
+  next: 16.5.3
+  react: 19.3.1
+  react-dom: 19.3.1
+  '@types/react': 19.3.4
+  '@types/react-dom': 19.3.0
+  tailwindcss: 4.3.5
+  '@tailwindcss/postcss': 4.3.5
+  '@vitejs/plugin-react': 6.4.0
+  '@testing-library/react': 16.3.3
+  '@testing-library/user-event': 14.6.15
+  jsdom: 31.3.0
+  axe-core: 4.14.1
+  '@fontsource-variable/plus-jakarta-sans': 6.0.0
+  '@fontsource/noto-sans-tamil': 6.0.0

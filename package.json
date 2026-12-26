@@ -1,0 +1,42 @@
+{
+  "name": "qbuzz",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QBUZZ \u2014 multi-tenant customer engagement, gamification, loyalty and rewards platform.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0 <25"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "turbo run test:integration --concurrency=1",
+    "lint": "turbo run build --filter=./packages/* --output-logs=errors-only && eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm format:check && pnpm lint && turbo run typecheck test build",
+    "db:bootstrap": "pnpm --filter @qbuzz/db db:bootstrap",
+    "db:generate": "pnpm --filter @qbuzz/db db:generate",
+    "db:migrate": "pnpm --filter @qbuzz/db db:migrate",
+    "db:seed": "pnpm --filter @qbuzz/db db:seed",
+    "openapi:generate": "pnpm --filter @qbuzz/contracts openapi:generate",
+    "openapi:check": "pnpm --filter @qbuzz/contracts openapi:check",
+    "lint:fix": "turbo run build --filter=./packages/* --output-logs=errors-only && eslint . --fix"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@next/eslint-plugin-next": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-jsx-a11y": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "prettier": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

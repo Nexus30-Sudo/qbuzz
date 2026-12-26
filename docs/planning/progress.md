@@ -1,0 +1,74 @@
+# Progress log
+
+Newest first. Every entry states what was verified and how.
+
+## 2026-12-26 — Code on GitHub; first CI run green
+
+**Summary:** The owner created `Nexus30-Sudo/qbuzz` and gave the Claude GitHub App access. `main` (bootstrap commit)
+and `feat/phase-0-foundations` are pushed, and [PR #1](https://github.com/Nexus30-Sudo/qbuzz/pull/1) is open for the
+Phase 0 gate review (QB-019).
+
+| Check (GitHub Actions, [run 51888827854](https://github.com/Nexus30-Sudo/qbuzz/actions/runs/51888827854)) | Result |
+| --- | --- |
+| Format, lint, typecheck, unit tests, build | pass in 1 min 38 s; 80 unit tests; 36/36 turbo tasks |
+| Integration tests (PostgreSQL 16 service) | pass in 49 s; 71 tests (db 17, worker 5, api 49) |
+| Dependency audit and secret scan (gitleaks) | pass in 20 s |
+
+**Not done:** branch protection. Claude sessions cannot write that setting (the GitHub proxy returns 403 for the
+protection API), and GitHub Free offers it for private repositories only on paid plans. Recommended settings are in
+`CONTRIBUTING.md` (R-11).
+
+**Next:** owner reviews PR #1; merge after approval; then Sprint 1.
+
+## 2026-12-26 — Phase 0 foundations built (Sprint 0)
+
+**Summary:** Phase 0 / EP01 foundations are implemented and pass all checks locally. The owner created the private repo
+`Nexus30-Sudo/qbuzz` (D-020); pushing waits for the Claude GitHub App to be given access to it (I-01).
+
+### Delivered
+
+- Product and planning docs: master plan transcription, PRD, module register (20), game catalogue (18), user flows, gap
+  analysis (18 gaps, 9 dependencies), roadmap with phase gates, backlog (Phase 0 done/blocked; Phase 1 stories with
+  acceptance criteria), RAID and decision logs.
+- Architecture: system architecture, database schema, API contracts + generated OpenAPI (19 paths, 23 operations),
+  12 ADRs, threat model, test strategy, deployment guide, hand-off notes.
+- Code: see [CHANGELOG](../../CHANGELOG.md) — 13 workspace packages (7 apps, 6 libraries + shared config).
+
+### Verification (automated runs on 26 Dec 2026, Node 22.24, PostgreSQL 16.16)
+
+| Check | Result |
+| --- | --- |
+| `pnpm format:check` | pass |
+| `pnpm lint` (type-aware, whole monorepo) | pass, 0 warnings |
+| `turbo run typecheck test build` (13 packages, 36 tasks) | pass |
+| Unit tests | **80 passed**: contracts 22, auth 10, telemetry 2, game-sdk 9, games 9, ui 28 |
+| Integration tests (real PostgreSQL) | **71 passed**: db 17, worker 5, api 49 |
+| `pnpm openapi:check` | up to date |
+| `pnpm audit --prod --audit-level high` | no known vulnerabilities |
+| `next build` ×5 apps | pass |
+| API smoke run (built `dist/main.js`, seeded DB) | health, login, tenant-scoped locations OK |
+| `pnpm dev` smoke run | API + 5 web apps respond |
+| Fresh-clone run of the CI steps (new clone, `pnpm install --frozen-lockfile`, format, lint, typecheck, unit, build, integration, OpenAPI) | pass (after the lint fix below) |
+| Secret scan of every file in both branches' history (key/token patterns + high-entropy assignments) | clean (gitleaks itself runs in CI; it could not be installed in the sandbox) |
+| Browser walkthrough (headless Chrome, desktop + mobile) | sign-in (incl. error), overview, add location, invite cashier, accept invitation as new user, staff portal shows only assigned branch, admin creates tenant, audit log, customer landing — screenshots in `docs/design/phase-0/` |
+
+Found and fixed during verification: a role dropdown whose accessible name included every option (now `aria-label`);
+test-only RLS context mistake; Next.js Turbopack needing extensionless imports in the UI package; React effect rules.
+The fresh-clone run found that type-aware lint needs the shared packages built first (`pnpm lint` now builds them).
+Two test fixtures that looked like secrets are now generated at runtime, and demo screenshots use fictional business
+names only; both were corrected inside the unpushed commits so they never reach GitHub.
+
+### Not done / not verified
+
+- Push to GitHub, GitHub-hosted CI run, PR — waiting for the repository (I-01).
+- Branch protection: GitHub offers it for private repositories only on paid plans (Pro, Team, Enterprise), so it needs
+  an owner decision (R-11). Until then main stays stable by convention: PRs, green CI, owner merges.
+- Docker containers not started (no Docker daemon in the build sandbox); `compose.yaml` syntax validated only.
+- No Dockerfiles, staging or production (needs hosting decision and approval).
+- MFA, customer OTP, e-mail delivery — Phase 1.
+- No independent security review or load test yet (Phase 1 gate items).
+
+### Next
+
+Owner: create the repo and review the Phase 0 PR (gate QB-019). Engineering: push, run CI on GitHub, then Sprint 1
+(Spin & Win demo campaign with simulated stock).

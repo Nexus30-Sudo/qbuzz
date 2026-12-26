@@ -1,0 +1,10 @@
+{
+  "extends": "@qbuzz/config/tsconfig/node-library.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src"]
+}

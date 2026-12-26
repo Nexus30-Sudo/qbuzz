@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [SemVer](https://semver.org/) once releases start.
+
+## [Unreleased]
+
+### Added — Phase 0 foundations (2026-12-26)
+
+- Monorepo (pnpm + Turborepo), strict TypeScript 6, ESLint (type-aware) and Prettier, Vitest, GitHub Actions CI
+  (format, lint, typecheck, unit, build, OpenAPI drift, PostgreSQL integration tests, dependency audit, secret scan),
+  Dependabot, PR and issue templates, CODEOWNERS.
+- `@qbuzz/db`: PostgreSQL schema for identity and tenancy (users, platform staff, sessions, tenants, locations,
+  memberships with branch scope, invitations, tenant and platform audit, idempotency records, outbox), SQL migrations,
+  owner/app roles, row-level security on every tenant table, append-only audit triggers, invitation lookup function,
+  bootstrap/migrate/seed scripts, test-database helpers and guardrail tests.
+- `@qbuzz/contracts`: Zod contracts, route registry, permission matrix (7 tenant roles, 5 platform roles), opaque cursors,
+  OpenAPI 3.1 generator (`docs/architecture/openapi.json`).
+- `@qbuzz/auth` (argon2id, password policy, tokens, CSRF) and `@qbuzz/telemetry` (pino with redaction, trace ids).
+- `apps/api`: NestJS 12 API with contract-bound routes, deny-by-default guard, per-app sessions, CSRF + Origin checks,
+  login lockout, rate limits, unit-of-work transactions with RLS context, idempotency keys, If-Match, RFC 9457 errors,
+  tenant onboarding/suspension, locations, members, invitations and acceptance, tenant/platform audit logs, health probes.
+- `apps/worker`: outbox dispatcher with SKIP LOCKED, retries, dead-lettering and crash recovery.
+- `@qbuzz/game-sdk` and `@qbuzz/games`: game-definition contract, registry, CSPRNG and seeded RNG, weighted draw,
+  chance-outcome fallback policy, G01 Spin & Win server rules, 18-entry catalogue.
+- `@qbuzz/ui`: QBUZZ design tokens (WCAG AA contrast tested), Tailwind v4 theme, accessible components, API client and
+  session provider; five Next.js apps (dashboard, admin, staff, customer PWA shell, agency placeholder).
+- `pnpm lint` builds shared packages first, so type-aware lint works in a fresh clone and in CI.
+- Documentation: master plan transcription, PRD, module register, game catalogue, user flows, gap analysis, roadmap,
+  backlog, sprint, progress, decision and RAID logs, system architecture, database schema, API contracts, 12 ADRs,
+  threat model, test strategy, deployment guide, hand-off notes.

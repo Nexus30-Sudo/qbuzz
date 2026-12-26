@@ -1,0 +1,49 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["pnpm-workspace.yaml"],
+  "globalPassThroughEnv": ["CI", "NODE_OPTIONS"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["NODE_ENV", "API_INTERNAL_URL", "NEXT_PUBLIC_*"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "test:integration": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_*", "TEST_DATABASE_*", "APP_DB_*", "OWNER_DB_*", "PG*"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "NODE_ENV",
+        "DATABASE_*",
+        "CSRF_SECRET",
+        "API_*",
+        "APP_*",
+        "CORS_ORIGINS",
+        "COOKIE_SECURE",
+        "TRUST_PROXY",
+        "LOG_LEVEL",
+        "RATE_LIMIT_*",
+        "OPENAPI_ENABLED",
+        "INVITATION_TTL_HOURS",
+        "LOGIN_MAX_FAILURES",
+        "WORKER_*",
+        "NEXT_PUBLIC_*",
+        "PORT"
+      ]
+    }
+  }
+}

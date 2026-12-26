@@ -9,6 +9,8 @@ before changing anything. Use plain, simple language with the product owner.
 2. **Honesty:** never mark work done unless its acceptance criteria are met and tests were actually run. Say what was not tested. No mock implementations presented as finished features.
 3. **Git:** work on a feature branch (`feat/…`, `fix/…`, `docs/…`); meaningful commits; open a PR for significant changes. Never force-push, never push directly to `main` except the initial bootstrap, never merge your own PR without owner approval.
 4. **Secrets:** never commit credentials, API keys, tokens, `.env` files or real personal data. Use `.env.example` with local-only placeholders.
+   Test secrets are generated at runtime (no secret-like literals), and demo data, seeds and screenshots use fictional
+   business names only — never a real client's.
 5. **Money and production:** never deploy to production, create paid infrastructure or commit to external services without owner approval.
 6. **Escalate** major architecture changes, scope changes, costs, external commitments, security/privacy risks, destructive operations and production deployments. Make other reversible decisions yourself and log them.
 
