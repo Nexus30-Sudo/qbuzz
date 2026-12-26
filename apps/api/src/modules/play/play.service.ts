@@ -124,7 +124,7 @@ export class PlayService {
 
     return {
       business: { name: resolved.tenantName },
-      location: { name: location.name },
+      location: { name: location.name, timeZone: location.timezone },
       campaign: {
         name: campaign.name,
         availability: availabilityOf(campaign, now),

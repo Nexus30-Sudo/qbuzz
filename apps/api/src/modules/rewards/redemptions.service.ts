@@ -281,7 +281,12 @@ export class RedemptionsService {
     const tx = RequestContext.tx();
     const principal = RequestContext.tenant();
     const conditions: SQL[] = [eq(redemptionVoidRequests.status, query.status)];
-    if (!principal.allLocations) {
+    if (query.locationId !== undefined) {
+      if (!can(principal, 'redemption.void.approve', { locationId: query.locationId })) {
+        throw problem.notFound('location');
+      }
+      conditions.push(eq(redemptionVoidRequests.locationId, query.locationId));
+    } else if (!principal.allLocations) {
       if (principal.locationIds.length === 0) return { items: [], nextCursor: null };
       conditions.push(inArray(redemptionVoidRequests.locationId, [...principal.locationIds]));
     }

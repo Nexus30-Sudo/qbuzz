@@ -744,7 +744,8 @@ export const routes = {
     method: 'GET',
     path: '/v1/tenants/{tenantId}/void-requests',
     summary: 'List void requests at the branches you approve for, newest first',
-    description: 'Pending requests by default.',
+    description:
+      'Pending requests by default. Pass locationId for one branch; a branch you do not approve for answers 404.',
     tags: ['Redemptions'],
     auth: 'tenant',
     clients: DASHBOARD_AND_STAFF,

@@ -167,6 +167,8 @@ export type VoidDecisionRequest = z.output<typeof VoidDecisionRequest>;
 
 export const VoidRequestListQuery = z.object({
   status: VoidRequestStatus.default('pending'),
+  /** Only this branch (it must be one the caller approves for). */
+  locationId: Uuid.optional(),
   cursor: z.string().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });

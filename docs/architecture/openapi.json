@@ -5541,7 +5541,7 @@
       "get": {
         "operationId": "voidRequests.list",
         "summary": "List void requests at the branches you approve for, newest first",
-        "description": "Pending requests by default.",
+        "description": "Pending requests by default. Pass locationId for one branch; a branch you do not approve for answers 404.",
         "tags": [
           "Redemptions"
         ],
@@ -5568,6 +5568,16 @@
                 "approved",
                 "rejected"
               ]
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           {
@@ -7629,10 +7639,14 @@
             "properties": {
               "name": {
                 "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
               }
             },
             "required": [
-              "name"
+              "name",
+              "timeZone"
             ],
             "additionalProperties": false
           },

@@ -264,9 +264,12 @@ describe('issuing vouchers', () => {
     // Codes must never sit in a shared cache.
     expect(reloadedResponse.headers['cache-control']).toBe('no-store');
     const reloaded = reloadedResponse.body as {
+      location: { name: string; timeZone: string };
       play: { outcome: { voucher: Voucher } };
       vouchers: Voucher[];
     };
+    // Dates on the voucher are shown in the branch's time zone.
+    expect(reloaded.location).toEqual({ name: 'Alpha One', timeZone: 'Asia/Kolkata' });
     expect(reloaded.play.outcome.voucher).toEqual(voucher);
     expect(reloaded.vouchers).toEqual([voucher]);
 
@@ -638,6 +641,15 @@ describe('voiding a redemption', () => {
     const financeList = (await finance.get(`${tenantPath}/void-requests?limit=100`)).body
       .items as VoidRequestBody[];
     expect(financeList.map((item) => item.id)).toContain(request.id);
+    // One branch at a time: only branches the caller approves for.
+    const atA2 = (await finance.get(`${tenantPath}/void-requests?locationId=${a2}&limit=100`)).body
+      .items as VoidRequestBody[];
+    expect(atA2.map((item) => item.id)).toContain(request.id);
+    expect(atA2.every((item) => item.redemption.location.id === a2)).toBe(true);
+    const atA1 = (await finance.get(`${tenantPath}/void-requests?locationId=${a1}&limit=100`)).body
+      .items as VoidRequestBody[];
+    expect(atA1.map((item) => item.id)).not.toContain(request.id);
+    expect((await manager.get(`${tenantPath}/void-requests?locationId=${a2}`)).status).toBe(404);
     const approved = await decide(finance, a2, request, 'approve');
     expect(approved.status).toBe(200);
     expect(approved.body.decidedBy).toEqual({ name: 'Alpha Finance' });

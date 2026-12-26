@@ -58,7 +58,8 @@ export type PlaySession = z.infer<typeof PlaySession>;
 export const PlayView = z
   .object({
     business: z.object({ name: z.string() }),
-    location: z.object({ name: z.string() }),
+    /** The branch whose QR code was scanned; dates on vouchers are shown in its time zone. */
+    location: z.object({ name: z.string(), timeZone: z.string() }),
     campaign: z.object({
       name: z.string(),
       availability: CampaignAvailability,
