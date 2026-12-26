@@ -63,6 +63,18 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 | Elevation — SQL injection | Crafted input | Parameterised queries (Drizzle); identifiers validated in bootstrap | ✅ |
 | Elevation — XSS | Script in names | React escapes output; CSP; no `dangerouslySetInnerHTML` | ⚠ CSP allows inline scripts (TD-02 → nonce CSP, QB-122) |
 
+## Public play (Sprint 1)
+
+| Threat | Example | Controls in place | Status / remaining |
+| --- | --- | --- | --- |
+| Enumerating QR codes | Bots guess codes to find campaigns | 128-bit random codes; per-IP limits (60/min view, 20/min writes); unknown codes 404 | ✅ tested. Remaining: distributed limits (QB-121) |
+| Cross-tenant access through public routes | Crafted ids reach another business | Code resolved by a definer function returning ids only; then RLS context; session must match campaign and device | ✅ tested |
+| Replaying or forging a spin | Re-spin until a prize; spin another device's session | One outcome per session (unique), retries replay it; session bound to device hash; another device gets 404 | ✅ tested |
+| Overselling prizes | Many phones spin for the last unit | Row locks on session and prize rows, conditional decrement, declared fallback, no re-roll | ✅ tested (12 parallel spins → 1 winner) |
+| Bypassing the daily limit | Clear cookies or use many browsers | Device cookie limit is soft; per-IP limits | ⚠️ Accepted for demo. Remaining: OTP-verified customers for valuable rewards (GAP-01/02) |
+| Cross-site play | Another site posts to the play API | SameSite=Lax device cookie; Origin allowlist on writes | ✅ tested (foreign origin → 403) |
+| Real prizes before controls exist | Demo campaign treated as real | `demo_mode` forced by check constraints; UI says "demo, not redeemable" | ✅ until the reward engine (QB-111) |
+
 ## Abuse cases for later phases (plan §10)
 
 | Abuse | Planned controls | Phase |

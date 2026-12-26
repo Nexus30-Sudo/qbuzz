@@ -234,7 +234,7 @@ export default function CampaignPage() {
       {data.demoMode ? (
         <Alert tone="info" title="Demo campaign" className="mb-6">
           Prize stock is simulated and wins are not redeemable yet. Real rewards and staff
-          redemption arrive in the next sprint.
+          redemption come in a later release.
         </Alert>
       ) : null}
       {actionError === null ? null : (

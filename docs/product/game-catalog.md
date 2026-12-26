@@ -31,7 +31,7 @@ Outcome mode: **chance** = server assigns the result (`assigned-chance`); **skil
 
 | ID | Game | Release | Mode | Chance-based | Authoritative rule / distinctive tests (plan) | Accessibility alternative | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| G01 | Spin & Win | R1 | chance | yes | Server chooses eligible outcome; wheel stops on assigned slice; retry returns same result; test full and exhausted stock | Button to spin; result announced via `accessibleLabel` | **rules prototype** (config schema, 100 % weight validation, fallback, disclosed odds, property tests) |
+| G01 | Spin & Win | R1 | chance | yes | Server chooses eligible outcome; wheel stops on assigned slice; retry returns same result; test full and exhausted stock | Button to spin; result announced via `accessibleLabel` | **demo-playable** (Sprint 1: QR → session → server outcome with simulated stock → animated wheel; retries replay; exhausted stock lands on the fallback; no real rewards yet) |
 | G02 | Scratch & Win | R1 | chance | yes | Outcome assigned once; reveal cannot change prize; accessible reveal and reload | Tap/keyboard "reveal" button | planned |
 | G03 | Memory Games | R2 | skill | no | Validate matched card ids and move sequence against seeded board; duplicate moves ignored; timeout | Keyboard grid navigation, announced cards | planned |
 | G04 | Mystery Box | R1 | chance | yes | First valid choice finalises outcome; concurrent taps cannot issue multiple prizes | Buttons per box | planned |

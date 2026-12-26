@@ -30,9 +30,24 @@ authentication, RBAC with branch scope, invitations, audit, outbox, design syste
 
 **Blockers:** owner review of PR #1 (QB-019); hosting decision for QB-020.
 
-## Next sprint (proposed) — Sprint 1, Phase 1 start
+## Sprint 1 — demo Spin & Win campaign (started 26 Dec 2026; in review as PR #2)
 
-Goal from the plan: **tenant-scoped vertical skeleton and a demo Spin & Win campaign with simulated stock, no real reward
-issuance.** Candidate stories: QB-102 experiences, QB-104 campaign lifecycle, QB-105 participation rules, QB-106 QR codes,
-QB-107 customer identity/guest sessions, QB-108 game sessions, QB-109 outcome service with simulated stock, QB-110 Spin &
-Win renderer, QB-123 Playwright E2E, QB-119 MFA. Confirm with the owner at the Phase 0 gate.
+**Goal from the plan:** tenant-scoped vertical skeleton and a demo Spin & Win campaign with simulated stock, no real
+reward issuance. Built on branch `feat/QB-104-spin-win-demo-campaign`, stacked on PR #1 (the owner asked to continue
+while Phase 0 is reviewed).
+
+| Story | Status | Notes |
+| --- | --- | --- |
+| QB-104 Campaign lifecycle | done (demo scope) | draft → published ⇄ paused → ended, If-Match, audited; optional start/end instants enforced. Not yet: schedule UI in the location time zone, versions/rollback |
+| QB-105 Participation rules | partial | One session per device per campaign per local day (unique index). Not yet: per-customer limits (needs verified customers) |
+| QB-106 QR codes and resolver | partial | 128-bit codes, definer-function resolver, disable/enable, SVG download, friendly inactive page. Not yet: PNG export, changing a code's campaign |
+| QB-107 Customer identity / guest sessions | partial | Guest device cookie only (hashed). Not yet: verified customers, consent events |
+| QB-108 Game sessions | done (demo scope) | Server-created, pinned to campaign and device, resume after reload, day-bound expiry, forged ids → 404 |
+| QB-109 Outcome service + simulated stock | done | Exactly one outcome per session; retries replay it; demo never issues real rewards |
+| QB-110 Spin & Win renderer | done | Wheel turns to the server's slice; screen-reader announcement; reduced motion; odds and rules visible |
+| QB-111 Reward engine | partial | Row-locked stock with declared fallback; 12 parallel spins on the last unit → 1 winner. Not yet: budget ledger, reservations, real vouchers |
+| QB-102 Experience drafts/versions | not started | Campaigns hold the game config directly for now |
+| QB-119 MFA, QB-123 Playwright in CI | not started | Browser journey ran manually (screenshots in `docs/design/sprint-1/`) |
+
+**Tests added:** 19 API integration tests, 7 UI tests (property-tested wheel geometry), contract guard for natural
+idempotency. Totals: 87 unit tests, 90 integration tests.

@@ -76,6 +76,26 @@ only for the user; context does not leak across pooled transactions; audit appen
 block cross-tenant links; guardrail: every `tenant_id` table has RLS + policy; app role cannot bypass RLS, own tables,
 create tables or read the migrations journal. See `packages/db/test/*.int.test.ts`.
 
+## Phase 1 tables (Sprint 1, implemented)
+
+Migration `0002_campaigns_and_play.sql`. Same conventions: `tenant_id`, RLS `tenant_isolation`, composite FKs.
+
+| Table | Purpose | Key constraints |
+| --- | --- | --- |
+| `campaigns` | Spin & Win campaign at one location: game config (JSON, validated by the game definition), status `draft/published/paused/ended`, optional window | FK location; `ends_at > starts_at`; `demo_mode` forced true until the reward engine exists |
+| `campaign_prizes` | Demo prize pool with simulated stock | `0 <= stock_remaining <= stock_total`; cascade with campaign |
+| `qr_codes` | Opaque 128-bit public code per placement | Unique `code`; FK campaign and location; `active/disabled`; version |
+| `game_sessions` | One play attempt by a device | **Unique (campaign, device_hash, play_date)** = one play per device per day; `completed_at` set iff completed |
+| `game_outcomes` | The server's decision | **Unique session_id** (exactly one outcome); append-only (no UPDATE/DELETE grant + trigger); prize name snapshot; `demo` forced true |
+
+`app.resolve_qr_code(code)` (SECURITY DEFINER) maps a public code to `(qr_code_id, tenant_id)` only; everything else
+is read under RLS afterwards (ADR 0013).
+
+Tested in `apps/api/test/campaigns.int.test.ts`: replayed spins return the stored outcome, another device's session is
+404, earlier-day sessions are refused, paused/ended campaigns refuse sessions, disabled codes stop resolving, and 12
+parallel spins on the last unit of stock produce exactly one winner. The guardrail test covers RLS on every new table
+and the append-only grants on `game_outcomes`.
+
 ## Planned tables by domain (plan §8)
 
 | Domain | Tables | Phase |
