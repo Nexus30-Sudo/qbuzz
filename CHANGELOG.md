@@ -21,6 +21,7 @@ versions follow [SemVer](https://semver.org/) once releases start.
   (migration 0004), kept when another style is chosen.
 - Light wheel labels get a thin outline where the wheel's shine could make them hard to read; the last slice never
   shares the first slice's colour (Royal Gold gets a wine closing slice).
+- Shine level: a business picks Glossy (default), Soft or Flat for its wheel (`appearance.shine`, migration 0005).
 
 ### Added — Sprint 1: demo Spin & Win campaign (2026-12-26)
 

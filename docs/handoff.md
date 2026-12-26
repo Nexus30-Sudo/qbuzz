@@ -16,8 +16,8 @@ builder, QR codes, and public play where the server decides one outcome per devi
 stock. Demo only: nothing is redeemable yet. Status per story: `docs/planning/current-sprint.md`; design: ADR 0013.
 
 Wheel styles are stacked on Sprint 1 (PR #3, branch `feat/QB-101-wheel-styles`): seven approved styles, including
-"Your brand colours" (a business's own three colours), with celebration effects, a Wheel style page, a phone preview
-and a themed customer page (ADR 0014).
+"Your brand colours" (a business's own three colours), a shine level (Glossy, Soft or Flat), celebration effects, a
+Wheel style page, a phone preview and a themed customer page (ADR 0014).
 
 ## Where things are
 

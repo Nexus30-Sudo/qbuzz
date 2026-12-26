@@ -65,10 +65,12 @@ The owner approved six wheel styles in the design canvas and asked for them to b
 | Dashboard: choose a style | done | In the campaign builder and on a Wheel style page; "Preview on a phone" with a practice spin |
 | Brand colours style | done | Approved by the owner (D-023); three colour pickers, colours darkened only where text would be hard to read, and the dashboard says which |
 | Readability fixes | done | Outline on light labels where the shine could drop them below 4.5:1; no two neighbouring slices share a colour on odd counts (D-024) |
+| Shine level | done | Glossy, Soft or Flat per campaign, mocked up and approved first (D-025); outlines appear only where words need them |
 | Asset uploads (rest of QB-101) | not started | |
 
-**Tests added:** 5 API integration tests (default and chosen style; restyle a live campaign; 422, 412 and 409; brand
-colours stored, shown and kept; brand colours required and checked), 2 contract tests, 41 in the UI package (readable
-labels and buttons in every style, labels under the shine, odd slice counts, brand colours as a property test over
-random colour sets, wheel geometry for both pointer positions, the customer stage, confetti, the wheel reporting its
-stop exactly once, the PUT client). Totals: 130 unit tests, 95 integration tests.
+**Tests added:** 6 API integration tests (default and chosen style; restyle a live campaign; 422, 412 and 409; brand
+colours stored, shown and kept; brand colours required and checked; shine stored, shown and checked), 3 contract tests,
+42 in the UI package (readable labels and buttons in every style, labels at every shine level including the winning
+slice, odd slice counts, brand colours as a property test over random colour sets, wheel geometry for both pointer
+positions, the customer stage, confetti, the wheel reporting its stop exactly once, the PUT client). Totals: 132 unit
+tests, 96 integration tests.

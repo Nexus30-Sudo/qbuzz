@@ -15,9 +15,10 @@ phones, must stay readable (WCAG 2.2 AA) and must respect people who prefer less
 ## Decision
 
 1. **Separate column.** A campaign's look is stored in `campaigns.appearance` (JSONB: `style`, four effects —
-   lights, confetti, sound, vibration — and, for the brand style, `brand` with three `#rrggbb` colours), not inside the
-   Spin & Win game config. Check constraints limit `style` to the seven known keys and require `brand` when the style is
-   `brand`; the contract validates the whole shape, and the API stores colours in lowercase. Brand colours are kept when
+   lights, confetti, sound, vibration — `shine` (`glossy`, `soft` or `flat`; absent means glossy) and, for the brand
+   style, `brand` with three `#rrggbb` colours), not inside the Spin & Win game config. Check constraints limit `style`
+   to the seven known keys and `shine` to the three levels, and require `brand` when the style is `brand`; the contract
+   validates the whole shape, and the API stores colours in lowercase. Brand colours are kept when
    another style is chosen, so switching back restores them. New campaigns default to QBUZZ Classic with all effects on.
 2. **Changeable until the end.** `PUT /v1/tenants/{tenantId}/campaigns/{campaignId}/appearance` needs `campaign.edit`
    and `If-Match`, works while the campaign is a draft, live or paused, returns 409 once it has ended, and is audited as
@@ -31,8 +32,10 @@ phones, must stay readable (WCAG 2.2 AA) and must respect people who prefer less
    wires it to the API; the dashboard's "Preview on a phone" wires it to a local practice spin, so merchants preview
    exactly what customers get. Practice spins are labelled "Preview only"; real outcomes still come only from the server.
 5. **Accessible by default.** Unit tests check every style's slice labels reach 4.5:1 where they sit on the gradient,
-   and centre and Spin buttons meet their thresholds. The wheel's shine and the winner's highlight can lighten a slice,
-   so light labels that could drop below 4.5:1 get a thin outline in a deep shade of their slice, measured at full shine.
+   and centre and Spin buttons meet their thresholds. The business picks the shine: glossy (as designed), soft (half)
+   or flat (none). The shine and the winner's highlight can lighten a slice, so a light label that could drop below
+   4.5:1 gets a thin outline in a deep shade of its slice, measured at full strength for the chosen level; on a flat
+   wheel only a winning label can need one, once its highlight shows. Tests cover every style at every level.
    For brand colours, any colour that would leave text below 4.5:1 is used a shade darker (the dashboard says which),
    and property tests check labels, buttons and page text across random colour sets. Reduced motion: no spin animation,
    no confetti, no twinkling, lights steady. Sound starts only from a tap and customers can mute (remembered on their

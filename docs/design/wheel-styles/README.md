@@ -28,3 +28,5 @@ stopped on the slice the server chose (Royal Gold's side pointer, Cosmic, and th
 | `20-play-brand-ready.png` | Customer page in a business's blue, amber and pink; 7 slices, no two neighbours alike |
 | `21-play-brand-result.png` | Brand-colours result with confetti in the same colours |
 | `22-style-page-brand.png` | Wheel style page with the brand colour fields |
+| `23-style-page-shine-flat.png` | Wheel style page with the Shine choice set to Flat; every card follows it |
+| `24-play-brand-flat.png` | Customer page with a flat wheel: no shine and no outlines |

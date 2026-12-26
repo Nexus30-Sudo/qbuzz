@@ -2,6 +2,20 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-26 — Shine level: Glossy, Soft or Flat
+
+**Summary:** The owner kept the label outline and asked for the shine to be the merchant's choice. After a canvas mockup
+was approved, businesses now pick Glossy (default), Soft or Flat on the Wheel style page and in the builder; the style
+cards, previews and customer page follow it. Outlines stay automatic: on a flat wheel no label needs one, except a
+winning label once its highlight shows, where that would otherwise drop below 4.5:1. Added to PR #3 (migration 0005).
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 36/36 tasks; 132 unit tests (ui 77, contracts 25, auth 10, game-sdk 9, games 9, telemetry 2) |
+| Integration tests (real PostgreSQL) | 96 pass: api 74 (1 new for shine), db 17, worker 5 |
+| `pnpm openapi:check` | up to date |
+| Browser journey (production builds) | everything before, plus: Flat chosen on the style page and saved → a fresh phone shows the wheel with no shine and no outlined labels. Screenshots 23–24 in `docs/design/wheel-styles/` |
+
 ## 2026-12-26 — "Your brand colours" style; readability fixes to the six styles
 
 **Summary:** The owner approved the brand-colours design, so it is built as the seventh style: a business picks a main
