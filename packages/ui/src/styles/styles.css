@@ -1,0 +1,79 @@
+/*
+ * Import after `@import "tailwindcss";` in each app's globals.css, then add
+ * `@source "<path>/packages/ui/src";` so Tailwind sees the component class names.
+ */
+@import './tokens.css';
+
+@theme inline {
+  --color-canvas: var(--qb-canvas);
+  --color-surface: var(--qb-surface);
+  --color-surface-sunken: var(--qb-surface-sunken);
+  --color-ink: var(--qb-ink);
+  --color-ink-muted: var(--qb-ink-muted);
+  --color-ink-subtle: var(--qb-ink-subtle);
+  --color-line: var(--qb-line);
+  --color-line-strong: var(--qb-line-strong);
+  --color-brand: var(--qb-brand);
+  --color-brand-hover: var(--qb-brand-hover);
+  --color-brand-soft: var(--qb-brand-soft);
+  --color-brand-ink: var(--qb-brand-ink);
+  --color-on-brand: var(--qb-on-brand);
+  --color-accent: var(--qb-accent);
+  --color-on-accent: var(--qb-on-accent);
+  --color-success: var(--qb-success-600);
+  --color-success-soft: var(--qb-success-50);
+  --color-warning: var(--qb-warning-700);
+  --color-warning-soft: var(--qb-warning-50);
+  --color-danger: var(--qb-danger-600);
+  --color-danger-soft: var(--qb-danger-50);
+  --color-info: var(--qb-info-600);
+  --color-info-soft: var(--qb-info-50);
+  --color-violet-100: var(--qb-violet-100);
+  --color-violet-200: var(--qb-violet-200);
+  --color-violet-300: var(--qb-violet-300);
+  --color-violet-400: var(--qb-violet-400);
+  --color-violet-800: var(--qb-violet-800);
+  --color-violet-900: var(--qb-violet-900);
+  --color-honey-100: var(--qb-honey-100);
+  --color-honey-300: var(--qb-honey-300);
+
+  --font-sans:
+    'Plus Jakarta Sans Variable', 'Noto Sans Tamil', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: var(--qb-radius-sm);
+  --radius-md: var(--qb-radius-md);
+  --radius-lg: var(--qb-radius-lg);
+  --radius-xl: var(--qb-radius-xl);
+  --shadow-sm: var(--qb-shadow-sm);
+  --shadow-md: var(--qb-shadow-md);
+  --shadow-lg: var(--qb-shadow-lg);
+  --ease-out: var(--qb-ease-out);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--qb-canvas);
+    color: var(--qb-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--qb-focus-ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

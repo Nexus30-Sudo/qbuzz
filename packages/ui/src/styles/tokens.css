@@ -1,0 +1,77 @@
+/*
+ * QBUZZ design tokens. Product identity: QBUZZ (name confirmed by the product owner).
+ * Original palette: "Buzz Violet" primary, "Honey" accent, violet-tinted neutrals.
+ * Text/background pairs are checked for WCAG 2.2 AA contrast by test/tokens.test.ts.
+ * Tenants may override --qb-brand-* at runtime (validated server-side for contrast).
+ */
+:root {
+  /* Buzz Violet */
+  --qb-violet-50: #f4f1ff;
+  --qb-violet-100: #e9e3ff;
+  --qb-violet-200: #d3c7ff;
+  --qb-violet-300: #b3a0fd;
+  --qb-violet-400: #8e72f9;
+  --qb-violet-500: #6f4ef5;
+  --qb-violet-600: #5634e6;
+  --qb-violet-700: #4526c2;
+  --qb-violet-800: #36209a;
+  --qb-violet-900: #29197a;
+
+  /* Honey */
+  --qb-honey-100: #fff4d6;
+  --qb-honey-300: #ffd36b;
+  --qb-honey-500: #ffb020;
+  --qb-honey-700: #8a5300;
+
+  /* Neutrals (violet-tinted) */
+  --qb-neutral-0: #ffffff;
+  --qb-neutral-50: #f7f6fb;
+  --qb-neutral-100: #efedf6;
+  --qb-neutral-200: #e2dfec;
+  --qb-neutral-300: #cbc7d9;
+  --qb-neutral-500: #6e6984;
+  --qb-neutral-600: #57536d;
+  --qb-neutral-700: #433f57;
+  --qb-neutral-900: #1b1729;
+  --qb-neutral-950: #110e1c;
+
+  /* Status */
+  --qb-success-600: #0f7a4a;
+  --qb-success-50: #e8f6ee;
+  --qb-warning-700: #8a5300;
+  --qb-warning-50: #fff6e0;
+  --qb-danger-600: #c22a32;
+  --qb-danger-50: #fdeced;
+  --qb-info-600: #2356c4;
+  --qb-info-50: #eaf1fd;
+
+  /* Semantic aliases (what components use) */
+  --qb-canvas: var(--qb-neutral-50);
+  --qb-surface: var(--qb-neutral-0);
+  --qb-surface-sunken: var(--qb-neutral-100);
+  --qb-ink: var(--qb-neutral-900);
+  --qb-ink-muted: var(--qb-neutral-600);
+  --qb-ink-subtle: var(--qb-neutral-500);
+  --qb-line: var(--qb-neutral-200);
+  --qb-line-strong: var(--qb-neutral-300);
+  --qb-brand: var(--qb-violet-600);
+  --qb-brand-hover: var(--qb-violet-700);
+  --qb-brand-soft: var(--qb-violet-50);
+  --qb-brand-ink: var(--qb-violet-700);
+  --qb-on-brand: var(--qb-neutral-0);
+  --qb-accent: var(--qb-honey-500);
+  --qb-on-accent: var(--qb-neutral-950);
+  --qb-focus-ring: var(--qb-violet-500);
+
+  /* Shape, depth and motion */
+  --qb-radius-sm: 6px;
+  --qb-radius-md: 10px;
+  --qb-radius-lg: 14px;
+  --qb-radius-xl: 20px;
+  --qb-shadow-sm: 0 1px 2px rgb(27 23 41 / 0.06);
+  --qb-shadow-md: 0 1px 2px rgb(27 23 41 / 0.05), 0 6px 18px -6px rgb(54 32 154 / 0.14);
+  --qb-shadow-lg: 0 2px 4px rgb(27 23 41 / 0.05), 0 18px 40px -12px rgb(54 32 154 / 0.22);
+  --qb-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --qb-duration-fast: 120ms;
+  --qb-duration-base: 200ms;
+}
