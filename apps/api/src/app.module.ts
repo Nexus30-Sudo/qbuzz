@@ -16,8 +16,13 @@ import { AdminController } from './modules/admin/admin.controller.js';
 import { AdminService } from './modules/admin/admin.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { CampaignsController } from './modules/campaigns/campaigns.controller.js';
+import { CampaignsService } from './modules/campaigns/campaigns.service.js';
+import { QrCodesService } from './modules/campaigns/qr-codes.service.js';
 import { HealthController } from './modules/health.controller.js';
 import { OpenApiController } from './modules/openapi.controller.js';
+import { PlayController } from './modules/play/play.controller.js';
+import { PlayService } from './modules/play/play.service.js';
 import { InvitationAcceptanceController } from './modules/team/invitation-acceptance.controller.js';
 import { InvitationAcceptanceService } from './modules/team/invitation-acceptance.service.js';
 import { InvitationsService } from './modules/team/invitations.service.js';
@@ -66,6 +71,8 @@ export class AppModule {
         TenantController,
         TeamController,
         InvitationAcceptanceController,
+        CampaignsController,
+        PlayController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -78,6 +85,9 @@ export class AppModule {
         TeamService,
         InvitationsService,
         InvitationAcceptanceService,
+        CampaignsService,
+        QrCodesService,
+        PlayService,
         { provide: APP_FILTER, useClass: ProblemFilter },
         // Guards run in this order: rate limit first, then authentication/authorisation.
         { provide: APP_GUARD, useClass: ThrottlerGuard },

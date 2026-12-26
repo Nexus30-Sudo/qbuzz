@@ -37,6 +37,9 @@ check; feature flag/release plan where relevant; rollback considered; demo-able.
 First sprint goal (plan §12): **tenant-scoped vertical skeleton and a demo Spin & Win campaign with simulated stock, no
 real reward issuance.** The next sprint hardens transactions and staff redemption before more games.
 
+Sprint 1 status (PR #2): QB-104, QB-108, QB-109, QB-110 done in demo scope; QB-105, QB-106, QB-107, QB-111 partial;
+details and what is missing are in `current-sprint.md`.
+
 ### EP02 Builder and brand
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |

@@ -19,6 +19,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | R-11 | **Unreviewed code reaching main** (GitHub branch protection for private repos requires a paid plan: Pro, Team or Enterprise). | M | M | PR workflow by convention; owner reviews and merges; CI must pass. If the plan allows, the owner enables branch protection with the settings in `CONTRIBUTING.md` (Claude sessions cannot change it). | Owner | Open |
 | R-12 | **Infrastructure cost overrun** once hosting is chosen. | L | M | No paid resources without approval; cost estimate per environment before provisioning. | Owner | Open |
 | R-13 | **Dependency churn** (very new majors: Next 16, NestJS 12, Vitest 5, TS 6). | M | L | Pinned versions via pnpm catalog, Dependabot, CI on every PR. | Eng | Open |
+| R-14 | **Daily play limit is per device cookie**, so clearing cookies gives another spin. | M | L (demo) / H (real prizes) | Per-IP limits now; OTP-verified customers before valuable real rewards (GAP-01/02); ADR 0013. | Owner + Tech lead | Open |
 
 ## Assumptions (to confirm)
 

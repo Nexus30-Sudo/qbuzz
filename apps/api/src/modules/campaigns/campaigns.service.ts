@@ -1,0 +1,399 @@
+import { Injectable } from '@nestjs/common';
+import {
+  decodeCursor,
+  encodeCursor,
+  type Campaign,
+  type CampaignAction,
+  type CampaignStatus,
+  type CreateCampaignRequest,
+  type UpdateCampaignRequest,
+} from '@qbuzz/contracts';
+import {
+  campaignPrizes,
+  campaigns,
+  gameOutcomes,
+  newId,
+  qrCodes,
+  type Transaction,
+} from '@qbuzz/db';
+import { spinWin } from '@qbuzz/games';
+import { and, asc, count, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import type { z } from 'zod';
+import { toPage } from '../../common/mappers.js';
+import { problem } from '../../common/problem.js';
+import { RequestContext, type TenantState } from '../../common/request-context.js';
+import { AuditService } from '../../core/audit.service.js';
+import { assertActiveLocations } from '../team/location-scope.js';
+import { buildSpinWin, readSpinWinConfig } from './spin-win-setup.js';
+
+type CampaignBody = z.input<typeof Campaign>;
+type CampaignRow = typeof campaigns.$inferSelect;
+type PrizeRow = typeof campaignPrizes.$inferSelect;
+
+const TRANSITIONS: Record<
+  CampaignAction,
+  { from: readonly CampaignStatus[]; to: CampaignStatus; past: string }
+> = {
+  publish: { from: ['draft'], to: 'published', past: 'published' },
+  pause: { from: ['published'], to: 'paused', past: 'paused' },
+  resume: { from: ['paused'], to: 'published', past: 'resumed' },
+  end: { from: ['published', 'paused'], to: 'ended', past: 'ended' },
+};
+
+const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());
+const toDate = (value: string | null | undefined): Date | null =>
+  value === null || value === undefined ? null : new Date(value);
+
+export function inLocationScope(principal: TenantState, locationId: string): boolean {
+  return principal.allLocations || principal.locationIds.includes(locationId);
+}
+
+function assertScope(principal: TenantState, locationId: string, path: string): void {
+  if (!inLocationScope(principal, locationId)) {
+    throw problem.validation([
+      {
+        path,
+        message: 'You can only use locations you are assigned to',
+        code: 'location_out_of_scope',
+      },
+    ]);
+  }
+}
+
+function assertWindow(startsAt: Date | null, endsAt: Date | null): void {
+  if (startsAt !== null && endsAt !== null && endsAt <= startsAt) {
+    throw problem.validation([
+      { path: 'body.endsAt', message: 'The end must be after the start', code: 'window_invalid' },
+    ]);
+  }
+}
+
+function toCampaign(
+  row: CampaignRow,
+  prizes: PrizeRow[],
+  stats: { plays: number; wins: number } | undefined,
+): CampaignBody {
+  const config = readSpinWinConfig(row.config);
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    locationId: row.locationId,
+    name: row.name,
+    gameType: row.gameType,
+    status: row.status,
+    demoMode: row.demoMode,
+    startsAt: iso(row.startsAt),
+    endsAt: iso(row.endsAt),
+    publishedAt: iso(row.publishedAt),
+    endedAt: iso(row.endedAt),
+    spinWin: {
+      slices: config.slices,
+      fallbackSliceId: config.fallbackSliceId,
+      spinDurationMs: config.spinDurationMs,
+    },
+    prizes: prizes.map((prize) => ({
+      id: prize.id,
+      name: prize.name,
+      stockTotal: prize.stockTotal,
+      stockRemaining: prize.stockRemaining,
+    })),
+    stats: { plays: stats?.plays ?? 0, wins: stats?.wins ?? 0 },
+    version: row.version,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class CampaignsService {
+  constructor(private readonly audit: AuditService) {}
+
+  async list(query: {
+    limit: number;
+    cursor?: string | undefined;
+    status?: CampaignStatus | undefined;
+    locationId?: string | undefined;
+  }): Promise<{ items: CampaignBody[]; nextCursor: string | null }> {
+    const tx = RequestContext.tx();
+    const principal = RequestContext.tenant();
+    const conditions: SQL[] = [eq(campaigns.tenantId, principal.tenantId)];
+    if (!principal.allLocations) {
+      if (principal.locationIds.length === 0) return { items: [], nextCursor: null };
+      conditions.push(inArray(campaigns.locationId, principal.locationIds));
+    }
+    if (query.status !== undefined) conditions.push(eq(campaigns.status, query.status));
+    if (query.locationId !== undefined) conditions.push(eq(campaigns.locationId, query.locationId));
+    if (query.cursor !== undefined) {
+      const after = decodeCursor(query.cursor);
+      if (after === null) throw problem.badRequest('invalid_cursor', 'The cursor is not valid.');
+      conditions.push(gt(campaigns.id, after));
+    }
+    const rows = await tx
+      .select()
+      .from(campaigns)
+      .where(and(...conditions))
+      .orderBy(asc(campaigns.id))
+      .limit(query.limit + 1);
+    const page = toPage(rows, query.limit, (row) => row, encodeCursor);
+    return {
+      items: await this.decorate(tx, principal.tenantId, page.items),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  async get(campaignId: string): Promise<CampaignBody> {
+    const tx = RequestContext.tx();
+    const principal = RequestContext.tenant();
+    const row = await this.findVisible(tx, principal, campaignId);
+    return this.decorateOne(tx, principal.tenantId, row);
+  }
+
+  async create(input: CreateCampaignRequest): Promise<CampaignBody> {
+    const tx = RequestContext.tx();
+    const principal = RequestContext.tenant();
+    const { tenantId } = principal;
+    assertScope(principal, input.locationId, 'body.locationId');
+    await assertActiveLocations(tx, tenantId, [input.locationId], 'body.locationId');
+    const startsAt = toDate(input.startsAt);
+    const endsAt = toDate(input.endsAt);
+    assertWindow(startsAt, endsAt);
+
+    const id = newId();
+    const built = buildSpinWin(input.spinWin, { tenantId, campaignId: id });
+    const [row] = await tx
+      .insert(campaigns)
+      .values({
+        id,
+        tenantId,
+        locationId: input.locationId,
+        name: input.name,
+        gameType: 'spin-win',
+        gameSchemaVersion: spinWin.schemaVersion,
+        config: built.config,
+        startsAt,
+        endsAt,
+      })
+      .returning();
+    if (row === undefined) throw new Error('Campaign insert returned no row');
+    if (built.prizes.length > 0) await tx.insert(campaignPrizes).values(built.prizes);
+
+    await this.audit.tenantEvent(tenantId, {
+      action: 'campaign.created',
+      targetType: 'campaign',
+      targetId: id,
+      locationId: input.locationId,
+      metadata: { gameType: 'spin-win', slices: built.config.slices.length },
+    });
+    await this.audit.publish({
+      type: 'campaign.created',
+      tenantId,
+      aggregateType: 'campaign',
+      aggregateId: id,
+      payload: { campaignId: id },
+    });
+    return this.decorateOne(tx, tenantId, row);
+  }
+
+  /** Drafts only; sending spinWin replaces the wheel and its demo prizes. */
+  async update(
+    campaignId: string,
+    expectedVersion: number,
+    input: UpdateCampaignRequest,
+  ): Promise<CampaignBody> {
+    const tx = RequestContext.tx();
+    const principal = RequestContext.tenant();
+    const { tenantId } = principal;
+    const current = await this.findVisible(tx, principal, campaignId);
+    if (current.status !== 'draft') {
+      throw problem.conflict(
+        'campaign_not_draft',
+        'Only draft campaigns can be edited. End this campaign and create a new one to change it.',
+      );
+    }
+
+    const changes: Partial<typeof campaigns.$inferInsert> = {};
+    if (input.name !== undefined) changes.name = input.name;
+    if (input.locationId !== undefined && input.locationId !== current.locationId) {
+      assertScope(principal, input.locationId, 'body.locationId');
+      await assertActiveLocations(tx, tenantId, [input.locationId], 'body.locationId');
+      const placed = await tx
+        .select({ id: qrCodes.id })
+        .from(qrCodes)
+        .where(and(eq(qrCodes.tenantId, tenantId), eq(qrCodes.campaignId, campaignId)))
+        .limit(1);
+      if (placed.length > 0) {
+        throw problem.conflict(
+          'campaign_has_qr_codes',
+          'This campaign already has QR codes at its location, so the location cannot change.',
+        );
+      }
+      changes.locationId = input.locationId;
+    }
+    const startsAt = input.startsAt === undefined ? current.startsAt : toDate(input.startsAt);
+    const endsAt = input.endsAt === undefined ? current.endsAt : toDate(input.endsAt);
+    assertWindow(startsAt, endsAt);
+    if (input.startsAt !== undefined) changes.startsAt = startsAt;
+    if (input.endsAt !== undefined) changes.endsAt = endsAt;
+
+    let prizes: (typeof campaignPrizes.$inferInsert)[] | undefined;
+    if (input.spinWin !== undefined) {
+      const built = buildSpinWin(input.spinWin, { tenantId, campaignId });
+      changes.config = built.config;
+      changes.gameSchemaVersion = spinWin.schemaVersion;
+      prizes = built.prizes;
+    }
+
+    const [row] = await tx
+      .update(campaigns)
+      .set({ ...changes, version: sql`${campaigns.version} + 1`, updatedAt: new Date() })
+      .where(
+        and(
+          eq(campaigns.tenantId, tenantId),
+          eq(campaigns.id, campaignId),
+          eq(campaigns.version, expectedVersion),
+          eq(campaigns.status, 'draft'),
+        ),
+      )
+      .returning();
+    if (row === undefined) throw problem.preconditionFailed();
+    if (prizes !== undefined) {
+      // Drafts cannot be played, so no outcome references these prize rows yet.
+      await tx
+        .delete(campaignPrizes)
+        .where(
+          and(eq(campaignPrizes.tenantId, tenantId), eq(campaignPrizes.campaignId, campaignId)),
+        );
+      if (prizes.length > 0) await tx.insert(campaignPrizes).values(prizes);
+    }
+
+    await this.audit.tenantEvent(tenantId, {
+      action: 'campaign.updated',
+      targetType: 'campaign',
+      targetId: campaignId,
+      locationId: row.locationId,
+      metadata: { fields: Object.keys(changes).sort(), version: row.version },
+    });
+    return this.decorateOne(tx, tenantId, row);
+  }
+
+  async transition(
+    campaignId: string,
+    expectedVersion: number,
+    action: CampaignAction,
+  ): Promise<CampaignBody> {
+    const tx = RequestContext.tx();
+    const principal = RequestContext.tenant();
+    const { tenantId } = principal;
+    const current = await this.findVisible(tx, principal, campaignId);
+    const rule = TRANSITIONS[action];
+    if (!rule.from.includes(current.status)) {
+      throw problem.conflict(
+        'invalid_transition',
+        `A ${current.status} campaign cannot be ${rule.past}.`,
+      );
+    }
+
+    const now = new Date();
+    const changes: Partial<typeof campaigns.$inferInsert> = { status: rule.to };
+    if (action === 'publish') {
+      await assertActiveLocations(tx, tenantId, [current.locationId], 'locationId');
+      if (current.endsAt !== null && current.endsAt <= now) {
+        throw problem.unprocessable(
+          'campaign_window_over',
+          'The end time has already passed. Change the dates before publishing.',
+        );
+      }
+      changes.publishedAt = now;
+    }
+    if (action === 'end') changes.endedAt = now;
+
+    const [row] = await tx
+      .update(campaigns)
+      .set({ ...changes, version: sql`${campaigns.version} + 1`, updatedAt: now })
+      .where(
+        and(
+          eq(campaigns.tenantId, tenantId),
+          eq(campaigns.id, campaignId),
+          eq(campaigns.version, expectedVersion),
+        ),
+      )
+      .returning();
+    if (row === undefined) throw problem.preconditionFailed();
+
+    await this.audit.tenantEvent(tenantId, {
+      action: `campaign.${rule.past}`,
+      targetType: 'campaign',
+      targetId: campaignId,
+      locationId: row.locationId,
+      metadata: { from: current.status, to: rule.to, version: row.version },
+    });
+    await this.audit.publish({
+      type: `campaign.${rule.past}`,
+      tenantId,
+      aggregateType: 'campaign',
+      aggregateId: campaignId,
+      payload: { campaignId, status: rule.to },
+    });
+    return this.decorateOne(tx, tenantId, row);
+  }
+
+  /** 404 for campaigns of other tenants (RLS) and outside a branch-limited member's locations. */
+  async findVisible(
+    tx: Transaction,
+    principal: TenantState,
+    campaignId: string,
+  ): Promise<CampaignRow> {
+    const row = (
+      await tx
+        .select()
+        .from(campaigns)
+        .where(and(eq(campaigns.tenantId, principal.tenantId), eq(campaigns.id, campaignId)))
+        .limit(1)
+    )[0];
+    if (row === undefined || !inLocationScope(principal, row.locationId)) {
+      throw problem.notFound('campaign');
+    }
+    return row;
+  }
+
+  private async decorateOne(
+    tx: Transaction,
+    tenantId: string,
+    row: CampaignRow,
+  ): Promise<CampaignBody> {
+    const [campaign] = await this.decorate(tx, tenantId, [row]);
+    if (campaign === undefined) throw new Error('Campaign decoration returned nothing');
+    return campaign;
+  }
+
+  /** Adds demo prize stock and play counts (two queries for the whole page). */
+  private async decorate(
+    tx: Transaction,
+    tenantId: string,
+    rows: CampaignRow[],
+  ): Promise<CampaignBody[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((row) => row.id);
+    const prizes = await tx
+      .select()
+      .from(campaignPrizes)
+      .where(and(eq(campaignPrizes.tenantId, tenantId), inArray(campaignPrizes.campaignId, ids)))
+      .orderBy(asc(campaignPrizes.id));
+    const stats = await tx
+      .select({
+        campaignId: gameOutcomes.campaignId,
+        plays: count(gameOutcomes.id),
+        wins: count(gameOutcomes.prizeId),
+      })
+      .from(gameOutcomes)
+      .where(and(eq(gameOutcomes.tenantId, tenantId), inArray(gameOutcomes.campaignId, ids)))
+      .groupBy(gameOutcomes.campaignId);
+    return rows.map((row) =>
+      toCampaign(
+        row,
+        prizes.filter((prize) => prize.campaignId === row.id),
+        stats.find((stat) => stat.campaignId === row.id),
+      ),
+    );
+  }
+}

@@ -6,9 +6,10 @@ export type Release = 'R1' | 'R2' | 'R3';
  * Status of a game module in this repository:
  * - planned: listed in the Master Development Plan, not started;
  * - rules-prototype: server-side rules and tests exist (no runtime/session/UI yet);
+ * - demo-playable: customers can play end to end with simulated stock (no real rewards yet);
  * - playable: full engine integration, UI, analytics and tests (none yet).
  */
-export type ImplementationStatus = 'planned' | 'rules-prototype' | 'playable';
+export type ImplementationStatus = 'planned' | 'rules-prototype' | 'demo-playable' | 'playable';
 
 export interface CatalogEntry {
   id: `G${string}`;
@@ -30,7 +31,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     release: 'R1',
     outcomeMode: 'assigned-chance',
     chanceBased: true,
-    status: 'rules-prototype',
+    status: 'demo-playable',
   },
   {
     id: 'G02',

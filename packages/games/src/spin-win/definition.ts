@@ -3,8 +3,8 @@
  * prize/no-prize; the server chooses an eligible outcome and the wheel stops on the assigned
  * slice; retries return the same stored result; full and exhausted stock are tested.
  *
- * Status: rules prototype. Sessions, participation limits, reward issuance and the UI are built in
- * Phase 1 (EP04/EP05) on top of this definition.
+ * Status: demo-playable (Sprint 1). Sessions, participation limits, simulated stock and the wheel
+ * UI use this definition; real reward issuance comes with the reward engine (QB-111).
  */
 import { resolveChanceOutcome, type ConfigIssue, type GameDefinition } from '@qbuzz/game-sdk';
 import { z } from 'zod';
@@ -109,7 +109,7 @@ export const spinWin: GameDefinition<SpinWinConfig> = {
     });
     const sliceIndex = config.slices.findIndex((slice) => slice.id === resolution.slotId);
     return {
-      display: { sliceId: resolution.slotId, sliceIndex },
+      display: { sliceId: resolution.slotId, sliceIndex, drawnSliceId: resolution.drawnSlotId },
       prizeId: resolution.prizeId,
       fallbackApplied: resolution.fallbackApplied,
     };

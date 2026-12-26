@@ -17,6 +17,7 @@
     "@qbuzz/contracts": "workspace:*",
     "@qbuzz/ui": "workspace:*",
     "next": "catalog:",
+    "qrcode": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
@@ -24,6 +25,7 @@
     "@qbuzz/config": "workspace:*",
     "@tailwindcss/postcss": "catalog:",
     "@types/node": "catalog:",
+    "@types/qrcode": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "tailwindcss": "catalog:",

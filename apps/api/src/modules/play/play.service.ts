@@ -1,0 +1,358 @@
+import { Injectable } from '@nestjs/common';
+import { hashToken } from '@qbuzz/auth';
+import {
+  PublicSlice,
+  type CampaignAvailability,
+  type PlayOutcome,
+  type PlaySession,
+  type PlayView,
+} from '@qbuzz/contracts';
+import { cryptoRandom } from '@qbuzz/game-sdk';
+import {
+  applyContext,
+  campaignPrizes,
+  campaigns,
+  gameOutcomes,
+  gameSessions,
+  locations,
+  newId,
+  qrCodes,
+  tenants,
+  type Transaction,
+} from '@qbuzz/db';
+import { spinWin } from '@qbuzz/games';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { problem } from '../../common/problem.js';
+import { RequestContext } from '../../common/request-context.js';
+import { readSpinWinConfig } from '../campaigns/spin-win-setup.js';
+
+type PlayViewBody = z.input<typeof PlayView>;
+type PlaySessionBody = z.input<typeof PlaySession>;
+type PlayOutcomeBody = z.input<typeof PlayOutcome>;
+type CampaignRow = typeof campaigns.$inferSelect;
+type SessionRow = typeof gameSessions.$inferSelect;
+
+const AssignedDisplay = z.object({
+  sliceId: z.string(),
+  sliceIndex: z.int().min(0),
+  drawnSliceId: z.string(),
+});
+
+const NOT_LIVE: Record<Exclude<CampaignAvailability, 'live'>, string> = {
+  not_started: 'This campaign has not started yet.',
+  paused: 'This campaign is paused right now. Please try again later.',
+  ended: 'This campaign has ended.',
+};
+
+/** Calendar date (YYYY-MM-DD) in the location's time zone. */
+export function localDate(timeZone: string, at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+}
+
+/** Whether a campaign accepts play right now. Drafts are reported as not started. */
+export function availabilityOf(
+  campaign: Pick<CampaignRow, 'status' | 'startsAt' | 'endsAt'>,
+  now: Date,
+): CampaignAvailability {
+  if (campaign.status === 'ended') return 'ended';
+  if (campaign.endsAt !== null && now >= campaign.endsAt) return 'ended';
+  if (campaign.status === 'draft') return 'not_started';
+  if (campaign.status === 'paused') return 'paused';
+  if (campaign.startsAt !== null && now < campaign.startsAt) return 'not_started';
+  return 'live';
+}
+
+interface Resolved {
+  tenantId: string;
+  tenantName: string;
+  qrCode: typeof qrCodes.$inferSelect;
+  campaign: CampaignRow;
+  location: typeof locations.$inferSelect;
+}
+
+function toOutcome(row: typeof gameOutcomes.$inferSelect): PlayOutcomeBody {
+  return {
+    sliceId: row.sliceId,
+    sliceIndex: row.sliceIndex,
+    isPrize: row.prizeId !== null,
+    prizeName: row.prizeName,
+    demo: row.demo,
+    decidedAt: row.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Public play. A QR code is resolved by a narrow SECURITY DEFINER function, after which the request
+ * runs under that tenant's RLS context like any other. Devices are identified only by the SHA-256
+ * of an opaque cookie; there is no customer account in Sprint 1.
+ */
+@Injectable()
+export class PlayService {
+  async view(code: string, deviceToken: string | undefined): Promise<PlayViewBody> {
+    const tx = RequestContext.tx();
+    const resolved = await this.resolve(tx, code);
+    const { campaign, location } = resolved;
+    const now = new Date();
+    const config = readSpinWinConfig(campaign.config);
+    const publicView = spinWin.publicView(config);
+    const slices = campaign.status === 'draft' ? [] : z.array(PublicSlice).parse(publicView.slices);
+
+    let play: PlaySessionBody | null = null;
+    if (deviceToken !== undefined) {
+      const session = (
+        await tx
+          .select()
+          .from(gameSessions)
+          .where(
+            and(
+              eq(gameSessions.tenantId, resolved.tenantId),
+              eq(gameSessions.campaignId, campaign.id),
+              eq(gameSessions.deviceHash, hashToken(deviceToken)),
+              eq(gameSessions.playDate, localDate(location.timezone, now)),
+            ),
+          )
+          .limit(1)
+      )[0];
+      if (session !== undefined) play = await this.sessionView(tx, session);
+    }
+
+    return {
+      business: { name: resolved.tenantName },
+      location: { name: location.name },
+      campaign: {
+        name: campaign.name,
+        availability: availabilityOf(campaign, now),
+        startsAt: campaign.startsAt?.toISOString() ?? null,
+        endsAt: campaign.endsAt?.toISOString() ?? null,
+        demoMode: campaign.demoMode,
+      },
+      game: { type: 'spin-win', spinDurationMs: config.spinDurationMs, slices },
+      play,
+    };
+  }
+
+  /** One session per device per campaign per local day; repeating the call returns it. */
+  async start(code: string, deviceToken: string | undefined): Promise<PlaySessionBody> {
+    const device = this.requireDevice(deviceToken);
+    const tx = RequestContext.tx();
+    const resolved = await this.resolve(tx, code);
+    const now = new Date();
+    this.assertLive(resolved.campaign, now);
+
+    const values = {
+      id: newId(),
+      tenantId: resolved.tenantId,
+      campaignId: resolved.campaign.id,
+      qrCodeId: resolved.qrCode.id,
+      locationId: resolved.location.id,
+      deviceHash: device,
+      playDate: localDate(resolved.location.timezone, now),
+    };
+    // A concurrent duplicate waits on the unique index, then reads the committed row.
+    await tx
+      .insert(gameSessions)
+      .values(values)
+      .onConflictDoNothing({
+        target: [gameSessions.campaignId, gameSessions.deviceHash, gameSessions.playDate],
+      });
+    const session = (
+      await tx
+        .select()
+        .from(gameSessions)
+        .where(
+          and(
+            eq(gameSessions.tenantId, values.tenantId),
+            eq(gameSessions.campaignId, values.campaignId),
+            eq(gameSessions.deviceHash, values.deviceHash),
+            eq(gameSessions.playDate, values.playDate),
+          ),
+        )
+        .limit(1)
+    )[0];
+    if (session === undefined) throw new Error('Game session insert returned no row');
+    return this.sessionView(tx, session);
+  }
+
+  /**
+   * Decides the outcome exactly once. Lock order: session row, then the campaign's prize rows (by
+   * id), so concurrent spins on one campaign serialise on stock and can never oversell it.
+   */
+  async spin(
+    code: string,
+    sessionId: string,
+    deviceToken: string | undefined,
+  ): Promise<PlayOutcomeBody> {
+    const device = this.requireDevice(deviceToken);
+    const tx = RequestContext.tx();
+    const resolved = await this.resolve(tx, code);
+    const { tenantId, campaign } = resolved;
+
+    const session = (
+      await tx
+        .select()
+        .from(gameSessions)
+        .where(
+          and(
+            eq(gameSessions.tenantId, tenantId),
+            eq(gameSessions.id, sessionId),
+            eq(gameSessions.campaignId, campaign.id),
+            eq(gameSessions.deviceHash, device),
+          ),
+        )
+        .limit(1)
+        .for('update')
+    )[0];
+    // Another device's session (or a forged id) looks exactly like a missing one.
+    if (session === undefined) throw problem.notFound('session');
+
+    const stored = await this.findOutcome(tx, tenantId, session.id);
+    if (stored !== undefined) return toOutcome(stored);
+
+    const now = new Date();
+    this.assertLive(campaign, now);
+    if (session.playDate !== localDate(resolved.location.timezone, now)) {
+      throw problem.gone(
+        'session_expired',
+        'That spin was for an earlier day. Scan the code again to play today.',
+      );
+    }
+
+    const prizes = await tx
+      .select()
+      .from(campaignPrizes)
+      .where(and(eq(campaignPrizes.tenantId, tenantId), eq(campaignPrizes.campaignId, campaign.id)))
+      .orderBy(asc(campaignPrizes.id))
+      .for('update');
+    const stock = new Map(prizes.map((prize) => [prize.id, prize]));
+
+    if (spinWin.assignOutcome === undefined) throw new Error('Spin & Win must assign outcomes');
+    const config = readSpinWinConfig(campaign.config);
+    const assigned = spinWin.assignOutcome(config, {
+      random: cryptoRandom,
+      hasStock: (prizeId) => (stock.get(prizeId)?.stockRemaining ?? 0) > 0,
+    });
+    const display = AssignedDisplay.parse(assigned.display);
+    const prize = assigned.prizeId === null ? undefined : stock.get(assigned.prizeId);
+    if (assigned.prizeId !== null && prize === undefined) {
+      throw new Error(`Prize ${assigned.prizeId} is not part of campaign ${campaign.id}`);
+    }
+
+    if (prize !== undefined) {
+      const [decremented] = await tx
+        .update(campaignPrizes)
+        .set({ stockRemaining: sql`${campaignPrizes.stockRemaining} - 1`, updatedAt: now })
+        .where(
+          and(
+            eq(campaignPrizes.tenantId, tenantId),
+            eq(campaignPrizes.id, prize.id),
+            gt(campaignPrizes.stockRemaining, 0),
+          ),
+        )
+        .returning({ id: campaignPrizes.id });
+      // The row is locked above, so this can only fail if the invariant itself is broken.
+      if (decremented === undefined) throw new Error(`Prize ${prize.id} has no stock left`);
+    }
+
+    const [outcome] = await tx
+      .insert(gameOutcomes)
+      .values({
+        id: newId(),
+        tenantId,
+        sessionId: session.id,
+        campaignId: campaign.id,
+        sliceId: display.sliceId,
+        sliceIndex: display.sliceIndex,
+        drawnSliceId: display.drawnSliceId,
+        fallbackApplied: assigned.fallbackApplied,
+        prizeId: prize?.id ?? null,
+        prizeName: prize?.name ?? null,
+        demo: campaign.demoMode,
+      })
+      .returning();
+    if (outcome === undefined) throw new Error('Outcome insert returned no row');
+    await tx
+      .update(gameSessions)
+      .set({ status: 'completed', completedAt: now })
+      .where(and(eq(gameSessions.tenantId, tenantId), eq(gameSessions.id, session.id)));
+    return toOutcome(outcome);
+  }
+
+  private requireDevice(deviceToken: string | undefined): Buffer {
+    if (deviceToken === undefined) {
+      throw problem.badRequest(
+        'device_cookie_required',
+        'Please allow cookies for this page, then reload it to play.',
+      );
+    }
+    return hashToken(deviceToken);
+  }
+
+  private assertLive(campaign: CampaignRow, now: Date): void {
+    const availability = availabilityOf(campaign, now);
+    if (availability !== 'live')
+      throw problem.conflict('campaign_not_live', NOT_LIVE[availability]);
+  }
+
+  private async resolve(tx: Transaction, code: string): Promise<Resolved> {
+    const lookup = await tx.execute<{ qr_code_id: string; tenant_id: string }>(
+      sql`select qr_code_id, tenant_id from app.resolve_qr_code(${code})`,
+    );
+    const match = lookup.rows[0];
+    if (match === undefined) throw problem.notFound('qr_code');
+    await applyContext(tx, { tenantId: match.tenant_id, userId: null });
+
+    const row = (
+      await tx
+        .select({ qrCode: qrCodes, campaign: campaigns, location: locations, tenant: tenants })
+        .from(qrCodes)
+        .innerJoin(
+          campaigns,
+          and(eq(campaigns.tenantId, qrCodes.tenantId), eq(campaigns.id, qrCodes.campaignId)),
+        )
+        .innerJoin(
+          locations,
+          and(eq(locations.tenantId, qrCodes.tenantId), eq(locations.id, qrCodes.locationId)),
+        )
+        .innerJoin(tenants, eq(tenants.id, qrCodes.tenantId))
+        .where(and(eq(qrCodes.tenantId, match.tenant_id), eq(qrCodes.id, match.qr_code_id)))
+        .limit(1)
+    )[0];
+    if (row === undefined) throw problem.notFound('qr_code');
+    if (row.qrCode.status !== 'active' || row.tenant.status !== 'active') {
+      throw problem.gone('qr_code_inactive', 'This QR code is no longer active.');
+    }
+    return {
+      tenantId: match.tenant_id,
+      tenantName: row.tenant.name,
+      qrCode: row.qrCode,
+      campaign: row.campaign,
+      location: row.location,
+    };
+  }
+
+  private async findOutcome(tx: Transaction, tenantId: string, sessionId: string) {
+    return (
+      await tx
+        .select()
+        .from(gameOutcomes)
+        .where(and(eq(gameOutcomes.tenantId, tenantId), eq(gameOutcomes.sessionId, sessionId)))
+        .limit(1)
+    )[0];
+  }
+
+  private async sessionView(tx: Transaction, session: SessionRow): Promise<PlaySessionBody> {
+    const outcome = await this.findOutcome(tx, session.tenantId, session.id);
+    return {
+      sessionId: session.id,
+      status: session.status,
+      playDate: session.playDate,
+      outcome: outcome === undefined ? null : toOutcome(outcome),
+    };
+  }
+}

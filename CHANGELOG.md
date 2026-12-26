@@ -5,6 +5,15 @@ versions follow [SemVer](https://semver.org/) once releases start.
 
 ## [Unreleased]
 
+### Added — Sprint 1: demo Spin & Win campaign (2026-12-26)
+
+- Campaigns with a Spin & Win wheel builder (live preview, odds must total 100%, no-prize fallback), demo prize stock,
+  draft editing with If-Match, publish/pause/resume/end with audit, branch scope.
+- QR codes (128-bit, SVG download, disable/enable) and a public play API: one session per device per day, server-decided
+  outcome stored once and replayed, row-locked stock with declared fallback (ADR 0013).
+- Customer page `/q/{code}` with the animated wheel, disclosed odds and rules, screen-reader result, reduced motion.
+- Shared `SpinWheel` component in `@qbuzz/ui`; G01 is demo-playable.
+
 ### Added — Phase 0 foundations (2026-12-26)
 
 - Monorepo (pnpm + Turborepo), strict TypeScript 6, ESLint (type-aware) and Prettier, Vitest, GitHub Actions CI

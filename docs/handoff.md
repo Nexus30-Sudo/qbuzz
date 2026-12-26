@@ -11,6 +11,10 @@ with Spin & Win server rules, QBUZZ design system and five Next.js apps (dashboa
 Everything passes format, lint, typecheck, unit, integration and build, locally and in GitHub Actions. The code is on
 GitHub (`Nexus30-Sudo/qbuzz`): `main` holds the bootstrap commit and PR #1 holds Phase 0, waiting for owner review.
 
+Sprint 1 is stacked on top (PR #2, branch `feat/QB-104-spin-win-demo-campaign`): campaigns with a Spin & Win wheel
+builder, QR codes, and public play where the server decides one outcome per device per day against simulated prize
+stock. Demo only: nothing is redeemable yet. Status per story: `docs/planning/current-sprint.md`; design: ADR 0013.
+
 ## Where things are
 
 - Rules for agents: `AGENTS.md`. Baseline spec: `docs/product/master-development-plan.md`.
@@ -61,10 +65,14 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
 - Branch protection is off. Claude sessions cannot change it (the GitHub proxy blocks that API), and GitHub Free does
   not offer it for private repositories (needs Pro, Team or Enterprise). `main` is protected by convention only (R-11).
-- Customer app, staff redemption and agency portal are shells — their features are Phase 1 (customer, staff) and Phase 4 (agency).
+- Campaigns are demo only (`demo_mode` forced): simulated stock, no vouchers, no staff redemption yet (QB-111–113).
+- The daily play limit is per device cookie, so clearing cookies gets another spin (R-14); OTP-verified customers fix it.
+- No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
+- Staff redemption and agency portal are shells — staff features are Phase 1, agency is Phase 4.
 
 ## Next tasks (in order)
 
-1. Phase 0 gate review of PR #1 with the owner; fix anything the review finds.
-2. Merge PR #1 after the owner approves (the owner merges, or tells Claude to).
-3. Sprint 1 on a new branch from `main`: experiences → campaigns → QR → sessions → Spin & Win demo with simulated stock (see current sprint).
+1. Owner reviews PR #1 (Phase 0 gate) and PR #2 (Sprint 1); fix anything the reviews find.
+2. Merge PR #1, then PR #2 (GitHub retargets PR #2 to `main` when PR #1's branch is merged and deleted).
+3. Sprint 2: real rewards and staff redemption (QB-111 budget ledger and reservations, QB-112 vouchers, QB-113 staff
+   validate/redeem), then MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.

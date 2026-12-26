@@ -2,6 +2,24 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-26 — Sprint 1: demo Spin & Win campaign, end to end
+
+**Summary:** A business builds a Spin & Win wheel, publishes it and prints a QR code; a customer scans it, spins once a
+day, and the server decides and stores the result while simulated prize stock goes down. Branch
+`feat/QB-104-spin-win-demo-campaign`, stacked on PR #1. See `current-sprint.md` for story-by-story status.
+
+| Check | Result |
+| --- | --- |
+| `pnpm lint`, format | pass, 0 warnings |
+| `pnpm turbo run typecheck test build` | 36/36 tasks; 87 unit tests (ui 35, contracts 22, auth 10, game-sdk 9, games 9, telemetry 2) |
+| API integration (real PostgreSQL) | 68 pass, incl. 19 new: lifecycle, 422 wheel validation, roles, isolation, QR, play, replay, forged session, expiry, pause/end, disabled code, 12 parallel spins → exactly 1 winner |
+| DB integration | 17 pass (guardrails now cover the 5 new tables and append-only outcomes) |
+| Browser journey (headless Chrome, production builds) | build → publish → QR → phone scan → spin → result → reload → pause → unknown code; reduced motion result in under 250 ms; screenshots in `docs/design/sprint-1/` |
+
+**Not done / not verified:** schedule UI in the location time zone, campaign versions, verified customers and consent,
+real rewards and staff redemption, MFA, Playwright in CI, load testing. The daily limit is per device cookie, so it is a
+soft limit until customers verify (ADR 0013, R-14).
+
 ## 2026-12-26 — Code on GitHub; first CI run green
 
 **Summary:** The owner created `Nexus30-Sudo/qbuzz` and gave the Claude GitHub App access. `main` (bootstrap commit)

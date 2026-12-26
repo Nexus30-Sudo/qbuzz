@@ -50,6 +50,25 @@
 | POST | `/v1/tenants/{tenantId}/invitations/{invitationId}/revoke` | tenant (dashboard) | `member.manage` | |
 | GET | `/v1/tenants/{tenantId}/audit-events` | tenant (dashboard) | `audit.read` | |
 
+## Sprint 1 endpoints (campaigns, QR codes, public play)
+
+| Method | Path | Auth (clients) | Permission | Notes |
+| --- | --- | --- | --- | --- |
+| GET | `/v1/tenants/{tenantId}/campaigns` | tenant (dashboard) | `campaign.read` | Branch-limited members see their locations only |
+| POST | `/v1/tenants/{tenantId}/campaigns` | tenant (dashboard) | `campaign.edit` | Idempotency-Key; wheel validated by the game definition (422 with field paths) |
+| GET | `/v1/tenants/{tenantId}/campaigns/{campaignId}` | tenant (dashboard) | `campaign.read` | Includes demo stock and play counts; ETag |
+| PATCH | `/v1/tenants/{tenantId}/campaigns/{campaignId}` | tenant (dashboard) | `campaign.edit` | Drafts only (409 `campaign_not_draft`); If-Match |
+| POST | `/v1/tenants/{tenantId}/campaigns/{campaignId}/status` | tenant (dashboard) | `campaign.publish` | `publish/pause/resume/end`; If-Match; 409 `invalid_transition`; audited |
+| GET | `/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes` | tenant (dashboard) | `campaign.read` | |
+| POST | `/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes` | tenant (dashboard) | `qr.manage` | Idempotency-Key; placed at the campaign location |
+| PATCH | `/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes/{qrCodeId}` | tenant (dashboard) | `qr.manage` | Disable/enable; If-Match |
+| GET | `/v1/public/q/{code}` | public | — | Wheel + disclosed odds + today's session; sets device cookie; 60/min per IP |
+| POST | `/v1/public/q/{code}/sessions` | public | — | Natural idempotency (one per device per day); needs device cookie; 20/min per IP |
+| POST | `/v1/public/q/{code}/sessions/{sessionId}/spin` | public | — | Natural idempotency (one outcome per session); 20/min per IP |
+
+Public error codes: `qr_code_inactive` (410), `campaign_not_live` (409), `session_expired` (410),
+`device_cookie_required` (400). See ADR 0013.
+
 ## Common error codes
 
 `not_authenticated`, `invalid_credentials`, `forbidden`, `client_not_allowed`, `client_unavailable`, `no_access`,
@@ -61,6 +80,5 @@
 
 ## Planned (plan §9, Phase 1+)
 
-Experiences (draft/publish with If-Match), campaigns (publish/pause), `GET /q/{publicCode}`, public sessions
-(`POST /v1/public/sessions`, `/actions`, `/complete`), reward claim, staff redemption validate/redeem, form submissions,
+Experiences (draft/publish with If-Match), campaign versions and schedules in the location time zone, reward claim, staff redemption validate/redeem, form submissions,
 customer wallet, integration webhooks, analytics. Each is added to the registry with tests before implementation.

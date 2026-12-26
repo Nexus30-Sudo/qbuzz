@@ -21,6 +21,8 @@
     "@qbuzz/auth": "workspace:*",
     "@qbuzz/contracts": "workspace:*",
     "@qbuzz/db": "workspace:*",
+    "@qbuzz/game-sdk": "workspace:*",
+    "@qbuzz/games": "workspace:*",
     "@qbuzz/telemetry": "workspace:*",
     "cookie-parser": "catalog:",
     "drizzle-orm": "catalog:",

@@ -37,11 +37,13 @@ describe('route registry', () => {
     }
   });
 
-  it('makes every tenant-scoped create idempotent', () => {
+  it('makes every create idempotent (natural idempotency only on public routes)', () => {
     for (const route of allRoutes) {
       if (route.method === 'POST' && route.successStatus === 201) {
-        expect(route.idempotency, route.id).toBe('required');
+        const allowed = route.auth === 'public' ? ['required', 'natural'] : ['required'];
+        expect(allowed, route.id).toContain(route.idempotency);
       }
+      if (route.idempotency === 'natural') expect(route.auth, route.id).toBe('public');
     }
   });
 
