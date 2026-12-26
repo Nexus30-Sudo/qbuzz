@@ -10,3 +10,4 @@ export * from './pagination.js';
 export * from './play.js';
 export * from './routes.js';
 export * from './tenants.js';
+export * from './vouchers.js';

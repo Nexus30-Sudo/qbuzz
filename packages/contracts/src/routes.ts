@@ -27,6 +27,15 @@ import { PageQuery, pageOf, TenantParams, Uuid } from './common.js';
 import { HealthResponse } from './health.js';
 import { PlayCodeParams, PlayOutcome, PlaySession, PlaySessionParams, PlayView } from './play.js';
 import {
+  Redemption,
+  VoidDecisionRequest,
+  VoidRedemptionRequest,
+  VoidRequest,
+  VoidRequestListQuery,
+  VoucherCodeRequest,
+  VoucherPreview,
+} from './vouchers.js';
+import {
   CreateLocationRequest,
   Location,
   LocationParams,
@@ -108,11 +117,20 @@ export type RouteResponse<T extends RouteDefinition> = T['response'] extends z.Z
 
 const DASHBOARD = ['dashboard'] as const;
 const DASHBOARD_AND_STAFF = ['dashboard', 'staff'] as const;
+const STAFF = ['staff'] as const;
 const ADMIN = ['admin'] as const;
 const ANY_CLIENT = ['dashboard', 'admin', 'staff', 'agency'] as const;
 
 const MemberParams = z.object({ tenantId: Uuid, membershipId: Uuid });
 const InvitationParams = z.object({ tenantId: Uuid, invitationId: Uuid });
+/** Counter routes carry the branch in the path, so the branch-scope check runs before the handler. */
+const BranchParams = z.object({ tenantId: Uuid, locationId: Uuid });
+const BranchRedemptionParams = z.object({ tenantId: Uuid, locationId: Uuid, redemptionId: Uuid });
+const BranchVoidRequestParams = z.object({
+  tenantId: Uuid,
+  locationId: Uuid,
+  voidRequestId: Uuid,
+});
 
 export const routes = {
   // ── Health (unversioned, used by load balancers and orchestrators) ─────────────────────────
@@ -648,6 +666,129 @@ export const routes = {
     successStatus: 200,
     response: PlayOutcome,
     errors: [400, 404, 409, 410, 429],
+  }),
+
+  // ── Staff redemption (staff app at the counter; approvals also from the dashboard) ───────────
+  redemptionsValidate: defineRoute({
+    id: 'redemptions.validate',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions/validate',
+    summary: 'Check a voucher before redeeming it',
+    description:
+      'Minimal preview for staff at a branch they work at: prize, campaign, expiry and whether it was already redeemed. Changes nothing. The code travels in the body so it never appears in URLs or logs.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: STAFF,
+    permission: 'redemption.perform',
+    rateLimit: { limit: 60, ttlSeconds: 60 },
+    params: BranchParams,
+    body: VoucherCodeRequest,
+    successStatus: 200,
+    response: VoucherPreview,
+    errors: [401, 403, 404, 409, 422, 429],
+  }),
+  redemptionsCreate: defineRoute({
+    id: 'redemptions.create',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions',
+    summary: 'Redeem a voucher',
+    description:
+      'Atomic, exactly once. A retry with the same Idempotency-Key returns the first answer; any other attempt on a redeemed voucher gets 409 already_redeemed, and an expired one 410 voucher_expired. Any active branch of the business may redeem (409 location_archived otherwise). Staff cannot change what the voucher is worth. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: STAFF,
+    permission: 'redemption.perform',
+    idempotency: 'required',
+    rateLimit: { limit: 60, ttlSeconds: 60 },
+    params: BranchParams,
+    body: VoucherCodeRequest,
+    successStatus: 201,
+    response: Redemption,
+    errors: [401, 403, 404, 409, 410, 422, 429],
+  }),
+  redemptionsList: defineRoute({
+    id: 'redemptions.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions',
+    summary: "List a branch's redemptions, newest first",
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.perform',
+    params: BranchParams,
+    query: PageQuery,
+    successStatus: 200,
+    response: pageOf(Redemption),
+    errors: [401, 403, 404],
+  }),
+  voidRequestsCreate: defineRoute({
+    id: 'voidRequests.create',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions/{redemptionId}/void-requests',
+    summary: 'Ask to void (reverse) a redemption',
+    description:
+      'Voids need someone who can approve voids at this branch. When that person asks, the void takes effect at once and is recorded as self-approved; otherwise the request waits for an approver. An approved void gives the voucher back to the customer until it expires. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.request',
+    idempotency: 'required',
+    params: BranchRedemptionParams,
+    body: VoidRedemptionRequest,
+    successStatus: 201,
+    response: VoidRequest,
+    errors: [401, 403, 404, 409, 422],
+  }),
+  voidRequestsList: defineRoute({
+    id: 'voidRequests.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/void-requests',
+    summary: 'List void requests at the branches you approve for, newest first',
+    description: 'Pending requests by default.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.approve',
+    params: TenantParams,
+    query: VoidRequestListQuery,
+    successStatus: 200,
+    response: pageOf(VoidRequest),
+    errors: [401, 403, 404],
+  }),
+  voidRequestsApprove: defineRoute({
+    id: 'voidRequests.approve',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/void-requests/{voidRequestId}/approve',
+    summary: 'Approve a void request: the redemption is reversed',
+    description:
+      'The voucher goes back to the customer until it expires. Only pending requests; send If-Match with the version you saw. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.approve',
+    ifMatch: true,
+    params: BranchVoidRequestParams,
+    body: VoidDecisionRequest,
+    successStatus: 200,
+    response: VoidRequest,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+  voidRequestsReject: defineRoute({
+    id: 'voidRequests.reject',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/void-requests/{voidRequestId}/reject',
+    summary: 'Reject a void request: the redemption stands',
+    description: 'Only pending requests; send If-Match with the version you saw. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.approve',
+    ifMatch: true,
+    params: BranchVoidRequestParams,
+    body: VoidDecisionRequest,
+    successStatus: 200,
+    response: VoidRequest,
+    errors: [401, 403, 404, 409, 412, 422, 428],
   }),
 } as const satisfies Record<string, RouteDefinition>;
 
