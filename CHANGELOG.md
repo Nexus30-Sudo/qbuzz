@@ -17,7 +17,15 @@ versions follow [SemVer](https://semver.org/) once releases start.
 - Database guarantees: one voucher per win, one live redemption per voucher, one open and one approved undo request
   per redemption; the runtime role can update only state columns and can delete none of these records.
 - New settings: `VOUCHER_CODE_SECRET` (required) and `VOUCHER_CODE_SECRET_PREVIOUS` (key rotation).
-- Design canvas with the customer voucher and counter screens, waiting for owner approval before they are built.
+- Screens, approved by the owner on the design canvas first (D-030):
+  - Customer: "You won" with the voucher (QR code, code, copy, valid until, demo label) in the campaign's wheel style,
+    and "Your vouchers" on later visits (usable, used, expired), with a way to open each one.
+  - Staff app "QBUZZ Counter": scan the customer's QR code with the camera (the browser's own reader, or jsQR) or type
+    the code; Valid / Already redeemed / Expired / Not found; Redeem now; ask to undo; History; branch picker.
+  - Managers: undo requests with Approve undo / Reject, and what was decided today.
+- The play view gives the branch's time zone, so voucher dates match the shop; undo requests can be listed per branch.
+- The staff app may use the camera (`Permissions-Policy: camera=(self)`); demo staff accounts have person-like
+  fictional names.
 
 ### Changed
 

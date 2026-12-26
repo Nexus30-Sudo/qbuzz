@@ -2,6 +2,23 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-27 — Voucher and counter screens built (owner approved the mockups)
+
+**Summary:** The owner approved the 9 mockups, so they are built. Customers see their voucher straight after a win
+(QR code, code, copy button, valid until, "practice only" for demo campaigns) and every voucher on later visits. The
+staff app is now "QBUZZ Counter": scan the customer's QR code with the phone camera or type the code, see whether it is
+valid, redeem it once, ask a manager to undo a mistake; managers approve or reject undo requests; History lists the
+branch's redemptions. Added to PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 37/37 tasks; 161 unit tests (ui 87, contracts 29, auth 10, game-sdk 9, games 9, staff 9, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 115 pass: api 91, db 19, worker 5 |
+| `pnpm openapi:check` | up to date (play view gives the branch's time zone; undo requests filter by branch) |
+| Browser journey (production builds, phone size) | a customer wins and sees the voucher, also after a reload; the cashier's camera reads the QR code from the customer's screen (fed to Chrome's fake camera) and shows Valid; redeem; ask to undo; scanning again says Already redeemed; the owner picks Pollachi, approves the undo; the customer's code is back; redeemed again; History shows all three; later visits list usable, expired and used vouchers; typed codes (lower case, spaces) for an expired and an unknown voucher; a short code is caught before sending |
+| Wheel styles | the voucher looked at in Royal Gold, Classic, Midnight Luxe, Cosmic Aurora and brand colours; a unit test checks words, pill and QR contrast in all seven |
+| Console | no errors except the expected 401 session probe and the 404 answer for the unknown code |
+
 ## 2026-12-26 — Sprint 2, part 1: vouchers and staff redemption (server) and screen mockups
 
 **Summary:** The owner asked engineering to choose the next step, so Sprint 2 started with the plan's "harden

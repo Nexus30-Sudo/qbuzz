@@ -21,9 +21,9 @@ Wheel style page, a phone preview and a themed customer page (ADR 0014).
 
 Sprint 2, part 1 is stacked on the wheel styles (PR #4, branch `feat/QB-112-vouchers-and-redemption`): every win
 issues a voucher (code derived from `VOUCHER_CODE_SECRET`, only a keyed hash stored), staff check and redeem it exactly
-once at a branch, and managers approve undos, which give the voucher back (ADR 0015). Server only: the customer voucher,
-counter and approval screens are mocked up on the design canvas "QBUZZ vouchers and counter screens" and wait for the
-owner's approval. Demo vouchers only until OTP-verified customers exist.
+once at a branch, and managers approve undos, which give the voucher back (ADR 0015). The owner approved the screens
+(D-030) and they are built: the customer's voucher and "Your vouchers", and the staff app "QBUZZ Counter" (camera or
+typed codes, redeem, undo, history, managers' undo requests). Demo vouchers only until OTP-verified customers exist.
 
 ## Where things are
 
@@ -66,7 +66,6 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 5. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04; engineering's default is D-028),
    retention periods (GAP-05), device matrix (GAP-07), session lifetimes (D-018), CI trigger policy (D-019), voucher
    defaults (D-026: 30 days, any branch) and demo vouchers (D-027).
-8. **Approve the voucher and counter screens** on the design canvas "QBUZZ vouchers and counter screens" (Sprint 2).
 6. Legal review plan for promotional games and DPDP (DEP-06).
 7. Branch protection: needs a paid GitHub plan for a private repo; if available, the owner sets it with the settings in
    `CONTRIBUTING.md`, otherwise the PR convention stays (R-11).
@@ -79,12 +78,13 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
 - Branch protection is off. Claude sessions cannot change it (the GitHub proxy blocks that API), and GitHub Free does
   not offer it for private repositories (needs Pro, Team or Enterprise). `main` is protected by convention only (R-11).
-- Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). The voucher, counter
-  and approval screens are not built yet (mockups wait for approval); no revoke or reconciliation export yet.
+- Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). No revoke or
+  reconciliation export yet; finance can approve undos through the API but has no dashboard screen for it yet.
+- The counter's camera scan was tested with Chrome's fake camera on Linux (jsQR path), not yet on real phones
+  (Android uses the browser's own QR reader where it has one).
 - The daily play limit is per device cookie, so clearing cookies gets another spin (R-14); OTP-verified customers fix it.
 - No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
-- The staff app and agency portal are shells: the redemption API exists, its screens come after approval; agency is
-  Phase 4.
+- The agency portal is a shell (Phase 4).
 - Wheel sound and vibration were checked in code and headless Chrome, not yet on real phones.
 
 ## Next tasks (in order)
@@ -93,7 +93,6 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
    fix anything the reviews find.
 2. Merge PR #1, then #2, #3 and #4 in order (GitHub retargets each to the branch below once that one is merged and
    deleted).
-3. Once the owner approves the mockups: build the customer voucher card and "Your vouchers", the staff app's counter
-   screens and the managers' undo requests, with a browser journey and screenshots.
+3. Try the counter on real phones (Android and iPhone camera scan) before a pilot.
 4. Then QB-113's rest (revoke, reconciliation export), QB-111 (budget ledger, reservations), MFA (QB-119), Playwright
    in CI (QB-123) and the schedule UI. Real-value vouchers wait for the OTP provider decision.

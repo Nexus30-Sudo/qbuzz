@@ -1,6 +1,6 @@
 # ADR 0015 — Vouchers and staff redemption
 
-- Status: Accepted (server side, QB-112 and QB-113 in part; screens mocked up, waiting for owner approval)
+- Status: Accepted (QB-112 and QB-113 in part: vouchers, the counter screens and approved undos; screens approved, D-030)
 - Date: 2026-12-26
 
 ## Context

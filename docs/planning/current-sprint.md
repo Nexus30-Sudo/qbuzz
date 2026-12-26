@@ -88,7 +88,7 @@ owner's choice of SMS/e-mail provider (R-07, R-14, GAP-01/02).
 | --- | --- | --- |
 | QB-112 Issue a voucher on every win | done (server, demo scope) | One per win, in the spin transaction; code derived from a server key, only a keyed hash stored; valid to midnight at the branch 30 days on; shown again after reloads and on later days (ADR 0015) |
 | QB-113 Staff check, redeem, undo | done (server) | Branch in the path; check (minimal preview), redeem exactly once, branch history, undo requests approved by a manager; an approved undo gives the voucher back; audited |
-| Voucher and counter screens | **waiting for owner approval** | Design canvas "QBUZZ vouchers and counter screens": 2 customer screens, 5 counter screens, 2 manager screens. Built only after approval |
+| Voucher and counter screens | done | Approved by the owner (D-030) and built: customer voucher and "Your vouchers"; staff app "QBUZZ Counter" with camera scan (browser reader or jsQR), typed codes, redeem, undo, history and managers' undo requests. Screens in `docs/design/vouchers/` |
 | QB-113 rest: revoke, reconciliation export | later | |
 | Real-value vouchers | **blocked** | Need OTP-verified customers: SMS/e-mail provider decision (R-07, R-14, GAP-01/02) |
 
@@ -98,4 +98,6 @@ redeem exactly once with replay; 8 simultaneous redeems → 1 success; any branc
 other apps refused; unknown and archived branches; unknown, malformed and expired codes; branch history by page; the
 runtime role cannot edit or delete records; undo asked, approved and voucher back; manager's own undo; rejected undo;
 approvals limited to the approver's branches, finance anywhere), 2 database guardrail tests, 4 contract tests and 6
-unit tests for the codes. Totals: 142 unit tests, 115 integration tests.
+unit tests for the codes. Screens: 10 UI tests (ticket, list and both voucher screens, a QR code our scanner reads back,
+readable colours in every style) and 9 staff-app tests (code box, dates, undo reasons). Totals: 161 unit tests, 115
+integration tests.
