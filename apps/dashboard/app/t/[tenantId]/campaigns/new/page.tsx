@@ -13,17 +13,19 @@ import { useResource, useSession } from '@qbuzz/ui/session';
 import {
   sliceSwatch,
   SpinWheel,
-  STAGE_THEMES,
+  stageThemeFor,
   STYLE_INFO,
-  WHEEL_THEMES,
+  wheelThemeFor,
 } from '@qbuzz/ui/spin-wheel';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { PhonePreview } from '../../../../../components/phone-preview';
 import {
+  BrandColorFields,
   CelebrationChoices,
   WheelStyleChoices,
+  withStyle,
 } from '../../../../../components/wheel-style-picker';
 import {
   defaultSlices,
@@ -66,7 +68,7 @@ export default function NewCampaignPage() {
     : (noPrizeSlices[0]?.id ?? '');
   const total = slices.reduce((sum, slice) => sum + (toBasisPoints(slice.chance) || 0), 0);
   const totalOk = total === 10_000;
-  const wheelTheme = WHEEL_THEMES[appearance.style];
+  const wheelTheme = wheelThemeFor(appearance.style, appearance.brand);
   const wheelSlices = slices.map((slice) => ({ id: slice.id, label: slice.label || '…' }));
   const tenantName =
     state.status === 'signed-in'
@@ -210,7 +212,9 @@ export default function NewCampaignPage() {
                         <span
                           aria-hidden="true"
                           className="size-5 rounded-full border border-line"
-                          style={{ backgroundColor: sliceSwatch(wheelTheme, index) }}
+                          style={{
+                            backgroundColor: sliceSwatch(wheelTheme, index, slices.length),
+                          }}
                         />
                         <Button
                           type="button"
@@ -278,9 +282,19 @@ export default function NewCampaignPage() {
             <div className="flex flex-col gap-6 p-5">
               <WheelStyleChoices
                 value={appearance.style}
-                onChange={(style) => setAppearance((current) => ({ ...current, style }))}
+                onChange={(style) => setAppearance((current) => withStyle(current, style))}
                 slices={wheelSlices}
+                brand={appearance.brand}
               />
+              {appearance.style === 'brand' && appearance.brand !== undefined ? (
+                <div className="border-t border-line pt-5">
+                  <h3 className="mb-1 text-base font-bold text-ink">Your brand colours</h3>
+                  <BrandColorFields
+                    value={appearance.brand}
+                    onChange={(brand) => setAppearance((current) => ({ ...current, brand }))}
+                  />
+                </div>
+              ) : null}
               <div className="border-t border-line pt-5">
                 <h3 className="text-base font-bold text-ink">Celebration</h3>
                 <p className="mt-1 mb-3 text-sm text-ink-muted">
@@ -307,10 +321,11 @@ export default function NewCampaignPage() {
             <div className="flex flex-col gap-4 p-5">
               <div
                 className="flex items-center justify-center rounded-xl p-5"
-                style={{ background: STAGE_THEMES[appearance.style].background }}
+                style={{ background: stageThemeFor(appearance.style, appearance.brand).background }}
               >
                 <SpinWheel
                   wheelStyle={appearance.style}
+                  {...(appearance.brand === undefined ? {} : { brandColors: appearance.brand })}
                   label="Wheel preview"
                   rotation={0}
                   spinning={false}

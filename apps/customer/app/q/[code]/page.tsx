@@ -2,7 +2,7 @@
 
 import type { PlayOutcome, PlayView } from '@qbuzz/contracts';
 import { Alert, Button, Logo, Skeleton } from '@qbuzz/ui';
-import { PlayStage, rotationFor, WHEEL_THEMES, type StageResult } from '@qbuzz/ui/spin-wheel';
+import { PlayStage, rotationFor, wheelThemeFor, type StageResult } from '@qbuzz/ui/spin-wheel';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { playApi, toPlayError, type PlayError } from '../../../lib/play-api';
@@ -89,7 +89,8 @@ export default function PlayPage() {
         const stored = loaded.play?.outcome ?? null;
         if (stored !== null) {
           // Already played today: show the stored result where the wheel stopped.
-          const pointer = WHEEL_THEMES[loaded.appearance.style].pointerAngle;
+          const { style, brand } = loaded.appearance;
+          const pointer = wheelThemeFor(style, brand).pointerAngle;
           setOutcome(stored);
           setRotation(rotationFor(stored.sliceIndex, loaded.game.slices.length, 0, 0, pointer));
           setPhase('done');
@@ -112,7 +113,10 @@ export default function PlayPage() {
       const session = current.play ?? (await playApi.start(code));
       const result = session.outcome ?? (await playApi.spin(code, session.sessionId));
       const count = current.game.slices.length;
-      const pointer = WHEEL_THEMES[current.appearance.style].pointerAngle;
+      const pointer = wheelThemeFor(
+        current.appearance.style,
+        current.appearance.brand,
+      ).pointerAngle;
       // Stop somewhere inside the chosen slice rather than always dead centre (looks natural).
       const offset = (Math.random() - 0.5) * 0.5 * (360 / count);
       setOutcome(result);

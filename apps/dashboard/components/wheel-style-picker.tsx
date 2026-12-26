@@ -1,12 +1,20 @@
 'use client';
 
-import type { CelebrationEffects, WheelStyle } from '@qbuzz/contracts';
+import {
+  DEFAULT_BRAND_COLORS,
+  type BrandColors,
+  type CampaignAppearance,
+  type CelebrationEffects,
+  type WheelStyle,
+} from '@qbuzz/contracts';
 import { cn } from '@qbuzz/ui';
 import {
+  brandStyle,
   SpinWheel,
-  STAGE_THEMES,
+  stageThemeFor,
   STYLE_INFO,
   WHEEL_STYLE_ORDER,
+  type BrandColorKey,
   type WheelSlice,
 } from '@qbuzz/ui/spin-wheel';
 import { useId } from 'react';
@@ -16,13 +24,17 @@ export function WheelStyleChoices({
   value,
   onChange,
   slices,
+  brand,
   disabled = false,
 }: {
   value: WheelStyle;
   onChange: (style: WheelStyle) => void;
   slices: readonly WheelSlice[];
+  /** The business's colours, shown on the brand card (defaults until it picks its own). */
+  brand?: BrandColors | undefined;
   disabled?: boolean;
 }) {
+  const colors = brand ?? DEFAULT_BRAND_COLORS;
   const id = useId();
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled}>
@@ -57,11 +69,12 @@ export function WheelStyleChoices({
               <span
                 aria-hidden="true"
                 className="flex h-[236px] items-center justify-center"
-                style={{ background: STAGE_THEMES[style].background }}
+                style={{ background: stageThemeFor(style, colors).background }}
               >
                 <SpinWheel
                   className="w-[204px]"
                   wheelStyle={style}
+                  brandColors={colors}
                   slices={slices}
                   rotation={0}
                   spinning={false}
@@ -113,6 +126,88 @@ export function WheelStyleChoices({
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Switches style; picking the brand style for the first time starts from the default colours. */
+export function withStyle(appearance: CampaignAppearance, style: WheelStyle): CampaignAppearance {
+  if (style !== 'brand' || appearance.brand !== undefined) return { ...appearance, style };
+  return { ...appearance, style, brand: { ...DEFAULT_BRAND_COLORS } };
+}
+
+const COLOR_FIELDS: { key: BrandColorKey; label: string; hint: string }[] = [
+  { key: 'main', label: 'Main colour', hint: 'Slices and frame' },
+  { key: 'second', label: 'Second colour', hint: 'Every other slice' },
+  { key: 'highlight', label: 'Highlight', hint: 'Lights, pointer and Spin buttons' },
+];
+
+const COLOR_NAMES: Record<BrandColorKey, string> = {
+  main: 'main colour',
+  second: 'second colour',
+  highlight: 'highlight',
+};
+
+function joinWords(words: readonly string[]): string {
+  return words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
+}
+
+/** The three brand colours, with a note when one is used a shade darker so text stays readable. */
+export function BrandColorFields({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: BrandColors;
+  onChange: (brand: BrandColors) => void;
+  disabled?: boolean;
+}) {
+  const adjusted = brandStyle(value).adjusted;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm leading-normal text-ink-muted">
+        Pick three colours. Slice labels switch between white and dark text by themselves, so they
+        stay easy to read.
+      </p>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={disabled}>
+        <legend className="sr-only">Brand colours</legend>
+        {COLOR_FIELDS.map((field) => (
+          <label
+            key={field.key}
+            className={cn(
+              'flex min-h-[52px] items-center gap-3 text-[15px] font-semibold text-ink',
+              disabled ? 'cursor-default' : 'cursor-pointer',
+            )}
+          >
+            <input
+              type="color"
+              value={value[field.key]}
+              onChange={(event) => onChange({ ...value, [field.key]: event.target.value })}
+              className="size-12 flex-none cursor-pointer rounded-xl border border-line-strong bg-surface p-0.5"
+            />
+            <span className="flex flex-col gap-0.5">
+              {field.label}
+              <span className="text-[13px] font-medium text-ink-muted">
+                {field.hint} · {value[field.key]}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p
+        role="status"
+        aria-live="polite"
+        className={cn(
+          'text-[13px] leading-normal font-semibold',
+          adjusted.length === 0 ? 'text-success' : 'text-warning',
+        )}
+      >
+        {adjusted.length === 0
+          ? 'All three colours keep labels easy to read.'
+          : `We use a slightly darker shade of your ${joinWords(adjusted.map((key) => COLOR_NAMES[key]))} so text on it stays easy to read.`}
+      </p>
+    </div>
   );
 }
 

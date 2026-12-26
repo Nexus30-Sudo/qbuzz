@@ -22,9 +22,9 @@ import { useResource, useSession } from '@qbuzz/ui/session';
 import {
   sliceSwatch,
   SpinWheel,
-  STAGE_THEMES,
+  stageThemeFor,
   STYLE_INFO,
-  WHEEL_THEMES,
+  wheelThemeFor,
 } from '@qbuzz/ui/spin-wheel';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -287,8 +287,9 @@ export default function CampaignPage() {
                               className="size-3 rounded-full"
                               style={{
                                 backgroundColor: sliceSwatch(
-                                  WHEEL_THEMES[data.appearance.style],
+                                  wheelThemeFor(data.appearance.style, data.appearance.brand),
                                   index,
+                                  data.spinWin.slices.length,
                                 ),
                               }}
                             />
@@ -392,10 +393,16 @@ export default function CampaignPage() {
             <div className="flex flex-col gap-3 p-5">
               <div
                 className="flex items-center justify-center rounded-xl p-4"
-                style={{ background: STAGE_THEMES[data.appearance.style].background }}
+                style={{
+                  background: stageThemeFor(data.appearance.style, data.appearance.brand)
+                    .background,
+                }}
               >
                 <SpinWheel
                   wheelStyle={data.appearance.style}
+                  {...(data.appearance.brand === undefined
+                    ? {}
+                    : { brandColors: data.appearance.brand })}
                   label="Campaign wheel"
                   rotation={0}
                   spinning={false}

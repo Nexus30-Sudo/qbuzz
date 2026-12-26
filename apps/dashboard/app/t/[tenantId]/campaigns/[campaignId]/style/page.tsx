@@ -1,6 +1,11 @@
 'use client';
 
-import { roleHasPermission, type CampaignAppearance, type Location } from '@qbuzz/contracts';
+import {
+  roleHasPermission,
+  type BrandColors,
+  type CampaignAppearance,
+  type Location,
+} from '@qbuzz/contracts';
 import { Alert, Button, Card, PageHeader, Skeleton } from '@qbuzz/ui';
 import { ApiError } from '@qbuzz/ui/api';
 import { useResource, useSession } from '@qbuzz/ui/session';
@@ -10,15 +15,28 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { PhonePreview } from '../../../../../../components/phone-preview';
 import {
+  BrandColorFields,
   CelebrationChoices,
   WheelStyleChoices,
+  withStyle,
 } from '../../../../../../components/wheel-style-picker';
 import { DEMO_NOTICE, type Campaign, type Page } from '../../../../../../lib/campaigns';
 
 const EFFECT_KEYS = ['lights', 'confetti', 'sound', 'vibration'] as const;
 
+const COLOR_KEYS = ['main', 'second', 'highlight'] as const;
+
+function sameBrand(a: BrandColors | undefined, b: BrandColors | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return COLOR_KEYS.every((key) => a[key].toLowerCase() === b[key].toLowerCase());
+}
+
 function sameAppearance(a: CampaignAppearance, b: CampaignAppearance): boolean {
-  return a.style === b.style && EFFECT_KEYS.every((key) => a.effects[key] === b.effects[key]);
+  return (
+    a.style === b.style &&
+    EFFECT_KEYS.every((key) => a.effects[key] === b.effects[key]) &&
+    sameBrand(a.brand, b.brand)
+  );
 }
 
 function saveProblem(caught: unknown): string {
@@ -130,13 +148,24 @@ export default function WheelStylePage() {
         <div className="min-w-0 flex-[999_1_35rem]">
           <WheelStyleChoices
             value={chosen.style}
-            onChange={(style) => choose({ ...chosen, style })}
+            onChange={(style) => choose(withStyle(chosen, style))}
             slices={data.spinWin.slices}
+            brand={chosen.brand}
             disabled={locked}
           />
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_18.75rem] flex-col gap-4">
+          {chosen.style === 'brand' && chosen.brand !== undefined ? (
+            <Card className="p-5">
+              <h2 className="mb-1 text-[17px] font-extrabold text-ink">Your brand colours</h2>
+              <BrandColorFields
+                value={chosen.brand}
+                onChange={(brand) => choose({ ...chosen, brand })}
+                disabled={locked}
+              />
+            </Card>
+          ) : null}
           <Card className="p-5">
             <h2 className="text-[17px] font-extrabold text-ink">Celebration</h2>
             <p className="mt-1 mb-3.5 text-sm leading-normal text-ink-muted">

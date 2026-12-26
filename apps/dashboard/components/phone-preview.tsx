@@ -5,7 +5,7 @@ import { Button } from '@qbuzz/ui';
 import {
   PlayStage,
   rotationFor,
-  WHEEL_THEMES,
+  wheelThemeFor,
   type StagePhase,
   type StageResult,
   type StageSlice,
@@ -83,7 +83,7 @@ export function PhonePreview({
             note: 'Preview only. Real results come from our server.',
           },
     );
-    const pointer = WHEEL_THEMES[appearance.style].pointerAngle;
+    const pointer = wheelThemeFor(appearance.style, appearance.brand).pointerAngle;
     setRotation((from) => rotationFor(index, slices.length, from, 5, pointer));
     setPhase('spinning');
   }
