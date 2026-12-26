@@ -18,9 +18,16 @@ export {
   type WheelSlice as LegacyWheelSlice,
 } from './geometry';
 export {
+  ChancesSheet,
+  closeStageSheet,
+  openStageSheet,
   PLAY_RULES,
   PlayStage,
+  StageBackdrop,
+  stageChipStyle,
+  stageTitleFont,
   type PlayStageProps,
+  type StageBackdropProps,
   type StagePhase,
   type StageResult,
   type StageSlice,
@@ -37,6 +44,25 @@ export {
   type WheelSlice,
 } from './spin-wheel';
 export { stageDecor, type DecorItem } from './stage';
+export {
+  RewardStage,
+  VouchersStage,
+  type RewardStageProps,
+  type TodaysSpin,
+  type VouchersStageProps,
+} from './voucher-stage';
+export {
+  lastValidDay,
+  momentLabel,
+  qrMatrix,
+  qrPath,
+  ticketColors,
+  VoucherList,
+  VoucherQr,
+  VoucherTicket,
+  type VoucherListProps,
+  type VoucherTicketProps,
+} from './vouchers';
 export {
   brandStyle,
   PREVIEW_BRAND_COLORS,
