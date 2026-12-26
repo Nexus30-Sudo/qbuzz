@@ -1,7 +1,7 @@
 'use client';
 
 import type { WheelStyle } from '@qbuzz/contracts';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../cn';
 import { mixHex, readableOn } from './color';
 import { circlePath, pointAt, wedgePath } from './geometry';
@@ -33,6 +33,7 @@ export interface SpinWheelProps {
   winIndex?: number;
   /** Accessible name, e.g. "Prize wheel". The slice names are added automatically. */
   label: string;
+  /** Sizing classes; they replace the default (full width up to 24rem, centred). */
   className?: string;
 }
 
@@ -78,6 +79,12 @@ export function sliceLabelColor(theme: WheelTheme, k: number): string {
   if (theme.sliceOpacity !== undefined)
     background = mixHex(background, theme.rim[1], 1 - theme.sliceOpacity);
   return readableOn(background, theme.labels[k % theme.labels.length]);
+}
+
+/** A flat colour for slice colour `k`, for lists and legends shown next to the wheel. */
+export function sliceSwatch(theme: WheelTheme, k: number): string {
+  const [light, dark] = theme.slices[k % theme.slices.length] ?? ['#e2dfec', '#e2dfec'];
+  return mixHex(light, dark, 0.5);
 }
 
 function bulbPath(kind: BulbKind, x: number, y: number, i: number): string {
@@ -181,12 +188,24 @@ export function SpinWheel({
     onTickRef.current = onTick;
   }, [onSpinEnd, onTick]);
 
-  // With reduced motion there is no transition (so no transitionend): finish right away.
+  // onSpinEnd fires exactly once per spin, whichever comes first: transitionend, the
+  // reduced-motion shortcut or the fallback timer (a hidden tab may never fire transitionend).
+  const endedRef = useRef(true);
+  const finish = useCallback(() => {
+    if (endedRef.current) return;
+    endedRef.current = true;
+    onSpinEndRef.current?.();
+  }, []);
+  useEffect(() => {
+    if (spinning) endedRef.current = false;
+  }, [spinning, rotation]);
+
+  // With reduced motion the wheel jumps straight to its slice: finish right away.
   useEffect(() => {
     if (!spinning || !prefersReducedMotion()) return;
-    const timer = setTimeout(() => onSpinEndRef.current?.(), 0);
+    const timer = setTimeout(finish, 0);
     return () => clearTimeout(timer);
-  }, [spinning, rotation]);
+  }, [spinning, rotation, finish]);
 
   // Lights run around the rim: faster while spinning, flashing for a few seconds after landing.
   useEffect(() => {
@@ -236,16 +255,19 @@ export function SpinWheel({
       if (progress < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
+    const fallback = setTimeout(finish, durationMs + 400);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(fallback);
       clearTimeout(release);
       setTimeout(() => setTilt(0), 0);
       fromRef.current = to;
     };
-  }, [spinning, rotation, durationMs, slices.length, theme.pointerAngle]);
+  }, [spinning, rotation, durationMs, slices.length, theme.pointerAngle, finish]);
 
   const count = slices.length;
   const angle = 360 / count;
+  const reduced = prefersReducedMotion();
   const ids = {
     rim: `${uid}rim`,
     gloss: `${uid}gloss`,
@@ -267,7 +289,7 @@ export function SpinWheel({
 
   return (
     <div
-      className={cn('relative mx-auto aspect-square w-full max-w-sm select-none', className)}
+      className={cn('relative aspect-square select-none', className ?? 'mx-auto w-full max-w-sm')}
       style={{ containerType: 'inline-size' }}
     >
       <div role="img" aria-label={`${label}: ${names}`} className="size-full">
@@ -325,7 +347,7 @@ export function SpinWheel({
           <g
             data-testid="wheel-rotor"
             onTransitionEnd={(event) => {
-              if (event.target === event.currentTarget && spinning) onSpinEndRef.current?.();
+              if (event.target === event.currentTarget && spinning) finish();
             }}
             className="motion-reduce:transition-none"
             style={{
@@ -402,7 +424,7 @@ export function SpinWheel({
             const on =
               lights === 'off'
                 ? false
-                : lights === 'static' || prefersReducedMotion()
+                : lights === 'static' || reduced
                   ? true
                   : flash
                     ? (i + phase) % 2 === 0

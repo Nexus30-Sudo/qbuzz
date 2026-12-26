@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from './spin-wheel';
 import type { ConfettiShape, StageTheme } from './themes';
 
@@ -76,20 +76,31 @@ export interface ConfettiProps {
   burst: number;
   colors: readonly string[];
   shape: ConfettiShape;
-  /** Burst origin from the top-left of the nearest positioned parent. */
-  originX?: string;
-  originY: number;
+  /** Burst origin from the top-left of the nearest positioned parent (px number or CSS length). */
+  originX?: number | string;
+  originY?: number | string;
 }
 
 /** A burst from the wheel that then falls away. Nothing at all for people who prefer reduced motion. */
-export function Confetti({ burst, colors, shape, originX = '50%', originY }: ConfettiProps) {
+export function Confetti({
+  burst,
+  colors,
+  shape,
+  originX = '50%',
+  originY = '50%',
+}: ConfettiProps) {
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [stage, setStage] = useState<'spawn' | 'burst' | 'fall'>('spawn');
+  // Only a new burst fires; a change of colours or shape alone does not.
+  const look = useRef({ colors, shape });
+  useEffect(() => {
+    look.current = { colors, shape };
+  }, [colors, shape]);
   useEffect(() => {
     if (burst === 0 || prefersReducedMotion()) return;
     const timers = [
       setTimeout(() => {
-        setPieces(makePieces(colors, shape, burst * 7919));
+        setPieces(makePieces(look.current.colors, look.current.shape, burst * 7919));
         setStage('spawn');
       }, 0),
       setTimeout(() => setStage('burst'), 40),
@@ -97,7 +108,7 @@ export function Confetti({ burst, colors, shape, originX = '50%', originY }: Con
       setTimeout(() => setPieces([]), 4600),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [burst, colors, shape]);
+  }, [burst]);
 
   if (pieces.length === 0) return null;
   return (

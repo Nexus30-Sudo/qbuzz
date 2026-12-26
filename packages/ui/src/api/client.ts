@@ -38,6 +38,7 @@ export interface ApiClient {
   get<T>(path: string, options?: RequestOptions): Promise<T>;
   post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   patch<T>(path: string, body: unknown, options?: RequestOptions): Promise<T>;
+  put<T>(path: string, body: unknown, options?: RequestOptions): Promise<T>;
   newIdempotencyKey(): string;
 }
 
@@ -89,6 +90,7 @@ export function createApiClient(options: { client: ClientApp; baseUrl?: string }
     get: (path, request) => send('GET', path, undefined, request),
     post: (path, body, request) => send('POST', path, body, request),
     patch: (path, body, request) => send('PATCH', path, body, request),
+    put: (path, body, request) => send('PUT', path, body, request),
     newIdempotencyKey: () => crypto.randomUUID(),
   };
 }
