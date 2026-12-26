@@ -28,7 +28,7 @@ authentication, RBAC with branch scope, invitations, audit, outbox, design syste
 | QB-019 Phase 0 gate review | **todo — owner** | Review PR, approve scope/UX/architecture |
 | QB-020 Container images + environment plan | **blocked** | Needs hosting decision (DEP-02) |
 
-**Blockers:** GitHub repository (I-01); hosting decision for QB-020.
+**Blockers:** Claude GitHub App access to `Nexus30-Sudo/qbuzz` (I-01); hosting decision for QB-020.
 
 ## Next sprint (proposed) — Sprint 1, Phase 1 start
 

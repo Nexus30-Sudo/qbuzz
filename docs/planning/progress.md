@@ -4,8 +4,8 @@ Newest first. Every entry states what was verified and how.
 
 ## 2026-12-26 — Phase 0 foundations built (Sprint 0)
 
-**Summary:** Phase 0 / EP01 foundations are implemented and pass all checks locally. Not yet on GitHub: the repository
-does not exist yet (I-01); the owner has been asked to create it.
+**Summary:** Phase 0 / EP01 foundations are implemented and pass all checks locally. The owner created the private repo
+`Nexus30-Sudo/qbuzz` (D-020); pushing waits for the Claude GitHub App to be given access to it (I-01).
 
 ### Delivered
 

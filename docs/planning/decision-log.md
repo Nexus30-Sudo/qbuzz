@@ -25,4 +25,4 @@ owner), **Taken** (by engineering, reversible, within delegated authority), **Pr
 | D-017 | 2026-12-26 | Password policy: 12–128 characters (code points), common-password and e-mail checks; lockout after 5 failures with exponential back-off up to 60 min. | NIST 800-63B style. | Eng | Taken |
 | D-018 | 2026-12-26 | Session lifetimes: admin 8 h / 30 min idle; dashboard & agency 7 d / 12 h idle; staff 14 h / 4 h idle. | Risk-based per app. | Eng | Taken (review with owner) |
 | D-019 | 2026-12-26 | CI runs on every PR and push to main (GitHub Actions free minutes for private repos); can be switched to manual if minutes become a concern. | Brief requires CI; cost is within free tier for this volume. | Eng | Proposed |
-| D-020 | 2026-12-26 | Repository name: owner to choose between `customer-engagement-os` (brief) and `qbuzz`. | Owner creates the repo. | Owner | Open |
+| D-020 | 2026-12-26 | Repository name is **`qbuzz`** (private repo `Nexus30-Sudo/qbuzz`, created by the owner). | Matches the product name; owner's choice. | Owner | Approved |

@@ -8,8 +8,8 @@ Phase 0 foundations are built and tested locally: monorepo, CI definition, Postg
 staff authentication with per-app sessions and CSRF, RBAC with branch scope, tenant onboarding, invitations, member
 management, locations with idempotency and optimistic concurrency, audit logs, transactional outbox and worker, game SDK
 with Spin & Win server rules, QBUZZ design system and five Next.js apps (dashboard, admin and staff wired to the API).
-Everything passes format, lint, typecheck, unit, integration and build. The code is not on GitHub yet because the
-repository does not exist (I-01).
+Everything passes format, lint, typecheck, unit, integration and build. The repo is `Nexus30-Sudo/qbuzz`; the code is
+not on GitHub yet because the Claude GitHub App cannot push to it until the owner grants access (I-01).
 
 ## Where things are
 
@@ -42,7 +42,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 
 ## Blockers and decisions waiting on the owner
 
-1. **Create the GitHub repository** (empty, private) and give Claude's GitHub app access; tell us the name (D-020).
+1. **Give the Claude GitHub App access to `Nexus30-Sudo/qbuzz`** (repo created; pushes refused until then — I-01).
 2. Phase 0 gate: approve scope, UX direction (see screenshots in `docs/design/phase-0/`), architecture and test plan (QB-019).
 3. Trademark/domain check for "QBUZZ" (R-01).
 4. Hosting choice and budget (DEP-02) → unblocks Dockerfiles/staging (QB-020), backups, monitoring.

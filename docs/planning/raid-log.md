@@ -36,7 +36,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 
 | ID | Issue | Impact | Next step | Status |
 | --- | --- | --- | --- | --- |
-| I-01 | GitHub repository does not exist yet; Claude's GitHub access cannot create repositories. | Code cannot be pushed; CI cannot run on GitHub. | Owner creates an empty private repo and grants the Claude GitHub app access. | Waiting on owner |
+| I-01 | Repo `Nexus30-Sudo/qbuzz` exists (created by the owner), but the Claude GitHub App has not been given access to it, so pushes are refused (HTTP 403). | Code cannot be pushed; CI cannot run on GitHub. | Owner adds `qbuzz` to the Claude GitHub App's repository access. | Waiting on owner |
 | I-02 | Docker daemon is not available in the build sandbox. | `compose.yaml` validated with `docker compose config` but containers were not started here. | First run on a developer machine or in CI. | Open |
 | I-03 | ESLint 9 is deprecated; eslint-plugin-jsx-a11y does not support ESLint 10 yet. | Tooling upgrade blocked. | Track as TD-04. | Open |
 
