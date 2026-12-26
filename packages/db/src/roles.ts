@@ -15,6 +15,23 @@ export const APPEND_ONLY_TABLES = [
   'game_outcomes',
 ] as const;
 
+/**
+ * Reward records: never deleted, and the runtime role may update only the listed state columns, so
+ * what a voucher is worth, where it was won and who redeemed it can never be edited.
+ */
+export const KEPT_TABLE_UPDATABLE_COLUMNS = {
+  issued_rewards: ['redeemed_at', 'status', 'updated_at', 'version'],
+  redemptions: ['status', 'updated_at', 'voided_at'],
+  redemption_void_requests: [
+    'decided_at',
+    'decided_by_user_id',
+    'decision_note',
+    'status',
+    'updated_at',
+    'version',
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
 /** Local-only fallbacks so a fresh checkout works; refused when NODE_ENV=production. */
 export const LOCAL_DEFAULT_PASSWORDS = {
   owner: 'localdev-owner',

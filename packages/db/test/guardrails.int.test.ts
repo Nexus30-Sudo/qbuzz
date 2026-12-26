@@ -5,7 +5,7 @@
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { APP_ROLE, APPEND_ONLY_TABLES } from '../src/roles.js';
+import { APP_ROLE, APPEND_ONLY_TABLES, KEPT_TABLE_UPDATABLE_COLUMNS } from '../src/roles.js';
 import { createTestDatabase, type TestDatabase } from '../src/testing/database.js';
 
 let testDb: TestDatabase;
@@ -82,6 +82,45 @@ describe('append-only tables', () => {
       );
       const granted = privileges.rows.map((row) => row.privilege_type).sort();
       expect(granted, table).toEqual(['INSERT', 'SELECT']);
+    }
+  });
+});
+
+describe('reward records', () => {
+  it('lets the runtime role read and insert, update only state columns, and never delete', async () => {
+    for (const [table, columns] of Object.entries(KEPT_TABLE_UPDATABLE_COLUMNS)) {
+      const tableGrants = await admin.query<{ privilege_type: string }>(
+        `select privilege_type from information_schema.role_table_grants
+         where grantee = $1 and table_schema = 'public' and table_name = $2`,
+        [APP_ROLE, table],
+      );
+      expect(tableGrants.rows.map((row) => row.privilege_type).sort(), table).toEqual([
+        'INSERT',
+        'SELECT',
+      ]);
+      const columnGrants = await admin.query<{ column_name: string }>(
+        `select column_name from information_schema.column_privileges
+         where grantee = $1 and table_schema = 'public' and table_name = $2
+           and privilege_type = 'UPDATE'
+         order by column_name`,
+        [APP_ROLE, table],
+      );
+      expect(
+        columnGrants.rows.map((row) => row.column_name),
+        table,
+      ).toEqual([...columns]);
+    }
+  });
+
+  it('refuses deletes even for the owner role', async () => {
+    for (const table of Object.keys(KEPT_TABLE_UPDATABLE_COLUMNS)) {
+      await expect(admin.query(`delete from ${table}`), table).rejects.toMatchObject({
+        code: '42501',
+      });
+      // CASCADE would otherwise empty every table that references this one.
+      await expect(admin.query(`truncate ${table} cascade`), table).rejects.toMatchObject({
+        code: '42501',
+      });
     }
   });
 });
