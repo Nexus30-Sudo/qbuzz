@@ -5,7 +5,6 @@
  */
 import { auditEvents, gameOutcomes, gameSessions, withContext } from '@qbuzz/db';
 import { and, eq } from 'drizzle-orm';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   idempotencyKey,
@@ -16,8 +15,7 @@ import {
   type Harness,
   type World,
 } from './helpers/harness.js';
-
-const CUSTOMER_ORIGIN = 'http://localhost:3000';
+import { CUSTOMER_ORIGIN, Device } from './helpers/play.js';
 
 interface Slice {
   id: string;
@@ -77,37 +75,6 @@ function lastUnitWheel(): { slices: Slice[]; fallbackSliceId: string } {
     ],
     fallbackSliceId: 'none-1',
   };
-}
-
-/** A phone: keeps the device cookie the API sets and sends it like a browser would. */
-class Device {
-  private cookie: string | undefined;
-  constructor(private readonly server: Harness['server']) {}
-
-  async view(code: string) {
-    let call = request(this.server).get(`/v1/public/q/${code}`);
-    if (this.cookie !== undefined) call = call.set('Cookie', this.cookie);
-    const response = await call;
-    const setCookie = ([] as string[])
-      .concat(response.headers['set-cookie'] ?? [])
-      .find((value) => value.startsWith('qbz_device='));
-    if (setCookie !== undefined) this.cookie = setCookie.split(';')[0];
-    return response;
-  }
-
-  start(code: string, origin = CUSTOMER_ORIGIN) {
-    return this.write(`/v1/public/q/${code}/sessions`, origin);
-  }
-
-  spin(code: string, sessionId: string) {
-    return this.write(`/v1/public/q/${code}/sessions/${sessionId}/spin`, CUSTOMER_ORIGIN);
-  }
-
-  private write(path: string, origin: string) {
-    let call = request(this.server).post(path).set('Origin', origin);
-    if (this.cookie !== undefined) call = call.set('Cookie', this.cookie);
-    return call.send();
-  }
 }
 
 let h: Harness;

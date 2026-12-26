@@ -7,25 +7,10 @@ import {
   type RouteResponse,
 } from '@qbuzz/contracts';
 import type { Request, Response } from 'express';
-import { headerValue, parseIfMatch } from '../../common/http.js';
-import { problem } from '../../common/problem.js';
+import { requiredVersion, withEtag } from '../../common/versioning.js';
 import { Input, Route } from '../../common/route.decorator.js';
 import { CampaignsService } from './campaigns.service.js';
 import { QrCodesService } from './qr-codes.service.js';
-
-function requiredVersion(request: Request): number {
-  const ifMatch = headerValue(request.headers['if-match']);
-  if (ifMatch === undefined) throw problem.preconditionRequired();
-  const version = parseIfMatch(ifMatch);
-  if (version === undefined)
-    throw problem.badRequest('invalid_if_match', 'If-Match must be a version such as "3".');
-  return version;
-}
-
-function withEtag<T extends { version: number }>(response: Response, body: T): T {
-  response.setHeader('ETag', `"${body.version}"`);
-  return body;
-}
 
 @Controller()
 export class CampaignsController {

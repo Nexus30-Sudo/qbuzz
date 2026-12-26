@@ -24,6 +24,13 @@ const EnvSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(10),
   /** HMAC key for CSRF tokens; at least 32 random characters. */
   CSRF_SECRET: z.string().min(32),
+  /** HMAC key that derives voucher codes and their lookup hashes; at least 32 random characters. */
+  VOUCHER_CODE_SECRET: z.string().min(32),
+  /**
+   * The key before the last rotation. While set, vouchers issued under it can still be shown to
+   * their winners and redeemed. Remove it once those vouchers have expired.
+   */
+  VOUCHER_CODE_SECRET_PREVIOUS: z.string().min(32).optional(),
   COOKIE_SECURE: booleanish.optional(),
   /** Express "trust proxy" setting: e.g. loopback, 1, or a CIDR list of the load balancer. */
   TRUST_PROXY: z.string().default('loopback'),
@@ -63,6 +70,7 @@ export interface AppConfig {
   databaseUrl: string;
   databasePoolMax: number;
   csrfSecret: string;
+  voucherCodeSecrets: { current: string; previous?: string };
   cookieSecure: boolean;
   trustProxy: string | number | boolean;
   appOrigins: string[];
@@ -93,6 +101,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
   const production = values.NODE_ENV === 'production';
   const cookieSecure = values.COOKIE_SECURE ?? production;
   if (production && !cookieSecure) throw new Error('COOKIE_SECURE must be true in production.');
+  if (values.VOUCHER_CODE_SECRET_PREVIOUS === values.VOUCHER_CODE_SECRET) {
+    throw new Error('VOUCHER_CODE_SECRET_PREVIOUS must differ from VOUCHER_CODE_SECRET.');
+  }
+  if (values.VOUCHER_CODE_SECRET === values.CSRF_SECRET) {
+    throw new Error('VOUCHER_CODE_SECRET must not reuse CSRF_SECRET.');
+  }
   if (production && values.APP_ORIGINS.length === 0) {
     throw new Error('APP_ORIGINS must list the web app origins in production.');
   }
@@ -104,6 +118,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     databaseUrl: values.DATABASE_URL,
     databasePoolMax: values.DATABASE_POOL_MAX,
     csrfSecret: values.CSRF_SECRET,
+    voucherCodeSecrets: {
+      current: values.VOUCHER_CODE_SECRET,
+      ...(values.VOUCHER_CODE_SECRET_PREVIOUS === undefined
+        ? {}
+        : { previous: values.VOUCHER_CODE_SECRET_PREVIOUS }),
+    },
     cookieSecure,
     trustProxy: parseTrustProxy(values.TRUST_PROXY),
     appOrigins: values.APP_ORIGINS,

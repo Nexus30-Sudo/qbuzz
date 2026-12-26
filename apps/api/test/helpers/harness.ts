@@ -38,6 +38,7 @@ export async function startHarness(env: Record<string, string> = {}): Promise<Ha
     DATABASE_POOL_MAX: '5',
     // Fresh per run, so no secret-like literal lives in the repository.
     CSRF_SECRET: randomBytes(32).toString('base64url'),
+    VOUCHER_CODE_SECRET: randomBytes(32).toString('base64url'),
     LOG_LEVEL: 'silent',
     RATE_LIMIT_ENABLED: 'false',
     APP_ORIGINS: APP_ORIGIN,

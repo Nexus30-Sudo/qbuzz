@@ -422,6 +422,9 @@ importers:
       '@types/supertest':
         specifier: 'catalog:'
         version: 7.2.0
+      fast-check:
+        specifier: 'catalog:'
+        version: 5.0.1
       supertest:
         specifier: 'catalog:'
         version: 7.3.2
