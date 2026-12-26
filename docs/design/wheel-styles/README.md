@@ -2,7 +2,7 @@
 
 Captured on 26 Dec 2026 from the running apps (production builds) with headless Chrome, using the seeded fictional
 Demo Cafe. Desktop 1366 px wide; phone screens 390 × 844 at 2× density. The journey script also checked that the wheel
-stopped on the slice the server chose (Royal Gold's side pointer and Cosmic's top pointer).
+stopped on the slice the server chose (Royal Gold's side pointer, Cosmic, and the 7-slice brand-colours wheel).
 
 | File | What it shows |
 | --- | --- |
@@ -24,3 +24,7 @@ stopped on the slice the server chose (Royal Gold's side pointer and Cosmic's to
 | `16-style-page-saved.png` | Style saved, with the confirmation message |
 | `17-play-paused.png` | Paused campaign: themed page, no Spin button, clear message |
 | `18-style-page-ended.png` | Ended campaign: the style can no longer change |
+| `19-builder-brand-colours.png` | Builder with "Your brand colours": three colour pickers and the note about darker shades |
+| `20-play-brand-ready.png` | Customer page in a business's blue, amber and pink; 7 slices, no two neighbours alike |
+| `21-play-brand-result.png` | Brand-colours result with confetti in the same colours |
+| `22-style-page-brand.png` | Wheel style page with the brand colour fields |

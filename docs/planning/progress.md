@@ -2,6 +2,27 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-26 — "Your brand colours" style; readability fixes to the six styles
+
+**Summary:** The owner approved the brand-colours design, so it is built as the seventh style: a business picks a main
+colour, a second colour and a highlight. Any colour that would make text hard to read is used a shade darker, and the
+dashboard says which. While building it, measuring showed that the wheel's shine took some resting labels in the six
+styles down to about 3:1, so light labels now get a thin outline where needed; and two-colour wheels with an odd number
+of slices no longer put two same-coloured slices side by side. Added to PR #3.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 36/36 tasks; 130 unit tests (ui 76, contracts 24, auth 10, game-sdk 9, games 9, telemetry 2) |
+| Brand readability property test | 400 random colour sets in CI; also run once with 20,000 locally: labels, centre button, Spin button and page text all pass |
+| Integration tests (real PostgreSQL) | 95 pass: api 73 (2 new for brand colours), db 17 (migration 0004 applied), worker 5 |
+| `pnpm openapi:check` | up to date |
+| Browser journey (production builds) | as before for the six styles, plus: a 7-slice campaign in blue, amber and pink built in the builder (note shown for the two darkened colours) → published → played on a fresh phone → wheel stopped on the server's slice → style page shows the colour fields. Screenshots 19–22 in `docs/design/wheel-styles/` |
+
+Found and fixed: the property test found a colour set where a title colour reached only 2.996:1, because the page
+without its glow was not counted as a background; it is now.
+
+**Not done / not verified:** asset uploads, sound and vibration on real phones, Playwright in CI.
+
 ## 2026-12-26 — Wheel styles: six themed Spin & Win wheels
 
 **Summary:** Businesses choose one of six approved styles for their wheel, plus chasing lights, confetti, sound and

@@ -16,6 +16,11 @@ versions follow [SemVer](https://semver.org/) once releases start.
 - API: `PUT /v1/tenants/{tenantId}/campaigns/{campaignId}/appearance` (If-Match, audited, closed once a campaign ends);
   the public play view returns the style (ADR 0014).
 - `PlayStage`, themed `SpinWheel`, confetti and sound helpers in `@qbuzz/ui/spin-wheel`; `put()` in the API client.
+- "Your brand colours": a seventh style built from a business's main, second and highlight colours. Colours that would
+  make text hard to read are used a shade darker, and the dashboard says which. Stored as `appearance.brand`
+  (migration 0004), kept when another style is chosen.
+- Light wheel labels get a thin outline where the wheel's shine could make them hard to read; the last slice never
+  shares the first slice's colour (Royal Gold gets a wine closing slice).
 
 ### Added — Sprint 1: demo Spin & Win campaign (2026-12-26)
 
