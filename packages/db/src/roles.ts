@@ -9,7 +9,11 @@ export const OWNER_ROLE = 'qbuzz_owner';
 export const APP_ROLE = 'qbuzz_app';
 
 /** Tables whose rows may never be updated or deleted by the application. */
-export const APPEND_ONLY_TABLES = ['audit_events', 'platform_audit_events'] as const;
+export const APPEND_ONLY_TABLES = [
+  'audit_events',
+  'platform_audit_events',
+  'game_outcomes',
+] as const;
 
 /** Local-only fallbacks so a fresh checkout works; refused when NODE_ENV=production. */
 export const LOCAL_DEFAULT_PASSWORDS = {
