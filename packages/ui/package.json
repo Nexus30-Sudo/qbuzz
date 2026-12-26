@@ -13,7 +13,8 @@
     "./api": "./src/api/client.ts",
     "./session": "./src/session.tsx",
     "./sign-in": "./src/sign-in-form.tsx",
-    "./styles.css": "./src/styles/styles.css"
+    "./styles.css": "./src/styles/styles.css",
+    "./spin-wheel": "./src/spin-wheel/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -35,6 +36,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "axe-core": "catalog:",
+    "fast-check": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
