@@ -35,6 +35,11 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
   const nav: NavItem[] = [
     { href: base, label: 'Overview', current: pathname === base },
     {
+      href: `${base}/campaigns`,
+      label: 'Campaigns',
+      current: pathname.startsWith(`${base}/campaigns`),
+    },
+    {
       href: `${base}/locations`,
       label: 'Locations',
       current: pathname.startsWith(`${base}/locations`),
