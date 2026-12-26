@@ -18,4 +18,4 @@ fictional Demo Cafe. Desktop 1366 px wide; phone screens 390 px at 2× density.
 | `11-play-unknown-code.png` | Friendly message for an unknown code |
 
 The same run checked that reloading never brings the Spin button back, and that with reduced motion the result
-appears without the animation (164 ms).
+appears without the animation (235 ms in the latest run).
