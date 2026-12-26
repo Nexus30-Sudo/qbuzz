@@ -74,4 +74,10 @@ catalog:
   jsdom: 31.3.0
   axe-core: 4.14.1
   '@fontsource-variable/plus-jakarta-sans': 6.0.0
+  '@fontsource/anton': 6.0.0
+  '@fontsource/baloo-2': 6.0.0
+  '@fontsource/fredoka': 6.0.0
   '@fontsource/noto-sans-tamil': 6.0.0
+  '@fontsource/playfair-display': 6.0.0
+  '@fontsource/space-grotesk': 6.0.0
+  '@fontsource/unbounded': 6.0.0
