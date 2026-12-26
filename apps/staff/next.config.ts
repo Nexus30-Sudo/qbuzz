@@ -40,7 +40,8 @@ const config: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=()',
+            // The counter reads customers' QR codes with this app's own camera, nothing else.
+            value: 'camera=(self), microphone=(), geolocation=(), payment=()',
           },
         ],
       },

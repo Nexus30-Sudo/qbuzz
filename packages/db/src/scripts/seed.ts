@@ -63,9 +63,9 @@ try {
       name: 'Pollachi',
       city: 'Pollachi',
     });
-    const owner = await ensureUser('owner@demo-cafe.qbuzz.test', 'Cafe Owner');
-    const marketer = await ensureUser('marketer@demo-cafe.qbuzz.test', 'Cafe Marketer');
-    const cashier = await ensureUser('cashier@demo-cafe.qbuzz.test', 'Pollachi Cashier');
+    const owner = await ensureUser('owner@demo-cafe.qbuzz.test', 'Arun Kumar');
+    const marketer = await ensureUser('marketer@demo-cafe.qbuzz.test', 'Meena Iyer');
+    const cashier = await ensureUser('cashier@demo-cafe.qbuzz.test', 'Priya Raman');
     await insertMembership(db, cafe.id, { userId: owner, role: 'owner', allLocations: true });
     await insertMembership(db, cafe.id, { userId: marketer, role: 'marketer', allLocations: true });
     await insertMembership(db, cafe.id, {
