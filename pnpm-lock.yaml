@@ -135,6 +135,9 @@ catalogs:
     jsdom:
       specifier: 31.3.0
       version: 31.3.0
+    jsqr:
+      specifier: 1.4.0
+      version: 1.4.0
     nestjs-pino:
       specifier: 5.3.2
       version: 5.3.2
@@ -580,12 +583,18 @@ importers:
       '@fontsource/noto-sans-tamil':
         specifier: 'catalog:'
         version: 6.0.0
+      '@fontsource/space-grotesk':
+        specifier: 'catalog:'
+        version: 6.0.0
       '@qbuzz/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@qbuzz/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      jsqr:
+        specifier: 'catalog:'
+        version: 1.4.0
       next:
         specifier: 'catalog:'
         version: 16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -617,6 +626,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0(@noble/hashes@1.8.2))(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
   apps/worker:
     dependencies:
@@ -809,6 +821,9 @@ importers:
       '@qbuzz/contracts':
         specifier: workspace:*
         version: link:../contracts
+      qrcode:
+        specifier: 'catalog:'
+        version: 1.5.4
     devDependencies:
       '@qbuzz/config':
         specifier: workspace:*
@@ -822,6 +837,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
+      '@types/qrcode':
+        specifier: 'catalog:'
+        version: 1.5.6
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -840,6 +858,9 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0(@noble/hashes@1.8.2)
+      jsqr:
+        specifier: 'catalog:'
+        version: 1.4.0
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -3969,6 +3990,9 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
 
   jsx-ast-utils@3.3.5:
     resolution: {integrity: sha512-ZZow9HBI5O6EPgSJLUb8n2NKgmVWTwCvHGwFuJlMjvLFqlGG6pjirPhtdsseaLZjSibD8eegzmYpUZwoIlj2cQ==}
@@ -8036,6 +8060,8 @@ snapshots:
   json-stable-stringify-without-jsonify@1.0.1: {}
 
   json5@2.2.3: {}
+
+  jsqr@1.4.0: {}
 
   jsx-ast-utils@3.3.5:
     dependencies:
