@@ -52,6 +52,22 @@ export function readAppearance(value: unknown): CampaignAppearance {
   return parsed.success ? parsed.data : DEFAULT_APPEARANCE;
 }
 
+/** Brand colours are stored in one spelling (lowercase #rrggbb), whatever the browser sent. */
+export function normaliseAppearance(appearance: CampaignAppearance): CampaignAppearance {
+  if (appearance.brand === undefined)
+    return { style: appearance.style, effects: appearance.effects };
+  const { main, second, highlight } = appearance.brand;
+  return {
+    style: appearance.style,
+    effects: appearance.effects,
+    brand: {
+      main: main.toLowerCase(),
+      second: second.toLowerCase(),
+      highlight: highlight.toLowerCase(),
+    },
+  };
+}
+
 export function inLocationScope(principal: TenantState, locationId: string): boolean {
   return principal.allLocations || principal.locationIds.includes(locationId);
 }
@@ -179,7 +195,7 @@ export class CampaignsService {
         gameType: 'spin-win',
         gameSchemaVersion: spinWin.schemaVersion,
         config: built.config,
-        appearance: input.appearance ?? DEFAULT_APPEARANCE,
+        appearance: normaliseAppearance(input.appearance ?? DEFAULT_APPEARANCE),
         startsAt,
         endsAt,
       })
@@ -351,8 +367,9 @@ export class CampaignsService {
   async setAppearance(
     campaignId: string,
     expectedVersion: number,
-    appearance: CampaignAppearance,
+    requested: CampaignAppearance,
   ): Promise<CampaignBody> {
+    const appearance = normaliseAppearance(requested);
     const tx = RequestContext.tx();
     const principal = RequestContext.tenant();
     const { tenantId } = principal;
@@ -380,7 +397,12 @@ export class CampaignsService {
       targetType: 'campaign',
       targetId: campaignId,
       locationId: row.locationId,
-      metadata: { style: appearance.style, effects: appearance.effects, version: row.version },
+      metadata: {
+        style: appearance.style,
+        effects: appearance.effects,
+        ...(appearance.brand === undefined ? {} : { brand: appearance.brand }),
+        version: row.version,
+      },
     });
     return this.decorateOne(tx, tenantId, row);
   }

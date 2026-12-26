@@ -51,13 +51,23 @@ export const SpinWinSetup = z
 export type SpinWinSetup = z.input<typeof SpinWinSetup>;
 
 /** Wheel styles a business can pick (canvas-approved designs). Odds and prizes never depend on it. */
-export const WHEEL_STYLES = ['royal', 'neon', 'festive', 'cosmic', 'luxe', 'classic'] as const;
+export const WHEEL_STYLES = [
+  'royal',
+  'neon',
+  'festive',
+  'cosmic',
+  'luxe',
+  'classic',
+  'brand',
+] as const;
 export const WheelStyle = z.enum(WHEEL_STYLES);
 export type WheelStyle = z.infer<typeof WheelStyle>;
 
 /**
  * Wheel style plus what happens around the spin. Customers who prefer reduced motion always get the
- * calm version. Requests and responses get separately named copies for OpenAPI.
+ * calm version. The brand style needs the business's three colours; they are kept when another
+ * style is chosen, so switching back restores them. Requests and responses get separately named
+ * copies for OpenAPI.
  */
 function appearanceSchema(suffix: '' | 'Input') {
   const effects = z
@@ -68,14 +78,35 @@ function appearanceSchema(suffix: '' | 'Input') {
       vibration: z.boolean(),
     })
     .meta({ id: `CelebrationEffects${suffix}` });
+  const brand = z
+    .object({
+      /** Slices and frame. */
+      main: HexColor,
+      /** Every other slice. */
+      second: HexColor,
+      /** Lights, pointer and Spin buttons. */
+      highlight: HexColor,
+    })
+    .meta({ id: `BrandColors${suffix}` });
   const appearance = z
-    .object({ style: WheelStyle, effects })
+    .object({ style: WheelStyle, effects, brand: brand.optional() })
+    .superRefine((value, context) => {
+      if (value.style === 'brand' && value.brand === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['brand'],
+          message: 'Pick your three brand colours',
+        });
+      }
+    })
     .meta({ id: `CampaignAppearance${suffix}` });
-  return { effects, appearance };
+  return { effects, brand, appearance };
 }
 const appearanceOut = appearanceSchema('');
 export const CelebrationEffects = appearanceOut.effects;
 export type CelebrationEffects = z.infer<typeof CelebrationEffects>;
+export const BrandColors = appearanceOut.brand;
+export type BrandColors = z.infer<typeof BrandColors>;
 export const CampaignAppearance = appearanceOut.appearance;
 export type CampaignAppearance = z.infer<typeof CampaignAppearance>;
 export const CampaignAppearanceInput = appearanceSchema('Input').appearance;
@@ -83,6 +114,13 @@ export const CampaignAppearanceInput = appearanceSchema('Input').appearance;
 export const DEFAULT_APPEARANCE: CampaignAppearance = {
   style: 'classic',
   effects: { lights: true, confetti: true, sound: true, vibration: true },
+};
+
+/** Starting colours when a business first picks the brand style (from the approved design). */
+export const DEFAULT_BRAND_COLORS: BrandColors = {
+  main: '#0f766e',
+  second: '#f97362',
+  highlight: '#facc15',
 };
 
 export const CampaignPrize = z

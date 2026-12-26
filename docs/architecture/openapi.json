@@ -5043,6 +5043,51 @@
         ],
         "additionalProperties": false
       },
+      "BrandColors": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "second": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "highlight": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [
+          "main",
+          "second",
+          "highlight"
+        ],
+        "additionalProperties": false
+      },
+      "BrandColorsInput": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "second": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "highlight": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [
+          "main",
+          "second",
+          "highlight"
+        ]
+      },
       "Campaign": {
         "type": "object",
         "properties": {
@@ -5233,11 +5278,15 @@
               "festive",
               "cosmic",
               "luxe",
-              "classic"
+              "classic",
+              "brand"
             ]
           },
           "effects": {
             "$ref": "#/components/schemas/CelebrationEffects"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/BrandColors"
           }
         },
         "required": [
@@ -5257,11 +5306,15 @@
               "festive",
               "cosmic",
               "luxe",
-              "classic"
+              "classic",
+              "brand"
             ]
           },
           "effects": {
             "$ref": "#/components/schemas/CelebrationEffectsInput"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/BrandColorsInput"
           }
         },
         "required": [

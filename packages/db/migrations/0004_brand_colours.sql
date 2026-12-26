@@ -1,0 +1,3 @@
+ALTER TABLE "campaigns" DROP CONSTRAINT "campaigns_appearance_style_check";--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_appearance_brand_check" CHECK (appearance->>'style' <> 'brand' or jsonb_typeof(appearance->'brand') = 'object');--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_appearance_style_check" CHECK (appearance->>'style' in ('royal', 'neon', 'festive', 'cosmic', 'luxe', 'classic', 'brand'));

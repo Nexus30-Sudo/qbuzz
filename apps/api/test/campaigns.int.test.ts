@@ -358,6 +358,52 @@ describe('wheel style', () => {
     expect(late.status).toBe(409);
     expect(late.body.code).toBe('campaign_ended');
   });
+  it('stores brand colours in lowercase, shows them to customers and keeps them on a style change', async () => {
+    const { campaign, qr } = await liveCampaign();
+    const path = `${base}/${campaign.id}/appearance`;
+    const sent = { main: '#1E3A8A', second: '#F59E0B', highlight: '#E11D48' };
+    const stored = { main: '#1e3a8a', second: '#f59e0b', highlight: '#e11d48' };
+    const branded = await marketer.put(
+      path,
+      { style: 'brand', effects: ROYAL.effects, brand: sent },
+      { 'If-Match': `"${campaign.version}"` },
+    );
+    expect(branded.status).toBe(200);
+    expect(branded.body.appearance).toEqual({
+      style: 'brand',
+      effects: ROYAL.effects,
+      brand: stored,
+    });
+    const view = await new Device(h.server).view(qr.code);
+    expect(view.body.appearance.brand).toEqual(stored);
+    const back = await marketer.put(
+      path,
+      { ...ROYAL, brand: stored },
+      { 'If-Match': `"${branded.body.version}"` },
+    );
+    expect(back.status).toBe(200);
+    expect(back.body.appearance).toEqual({ ...ROYAL, brand: stored });
+  });
+
+  it('needs all three brand colours, written as #rrggbb', async () => {
+    const campaign = (await create(owner)).body as CampaignBody;
+    const path = `${base}/${campaign.id}/appearance`;
+    const ifMatch = { 'If-Match': `"${campaign.version}"` };
+    const missing = await owner.put(path, { style: 'brand', effects: ROYAL.effects }, ifMatch);
+    expect(missing.status).toBe(422);
+    expect(missing.body.errors).toContainEqual(expect.objectContaining({ path: 'body.brand' }));
+    const named = await owner.put(
+      path,
+      {
+        style: 'brand',
+        effects: ROYAL.effects,
+        brand: { main: 'teal', second: '#f59e0b', highlight: '#e11d48' },
+      },
+      ifMatch,
+    );
+    expect(named.status).toBe(422);
+    expect(named.body.errors).toContainEqual(expect.objectContaining({ path: 'body.brand.main' }));
+  });
 });
 
 describe('playing from a QR code', () => {

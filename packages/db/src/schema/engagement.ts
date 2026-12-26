@@ -80,6 +80,10 @@ export const campaigns = pgTable(
       'campaigns_appearance_style_check',
       sql.raw(`appearance->>'style' in (${sqlList(WHEEL_STYLES)})`),
     ),
+    check(
+      'campaigns_appearance_brand_check',
+      sql.raw(`appearance->>'style' <> 'brand' or jsonb_typeof(appearance->'brand') = 'object'`),
+    ),
   ],
 );
 
