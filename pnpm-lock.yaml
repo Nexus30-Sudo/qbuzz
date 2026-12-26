@@ -325,6 +325,12 @@ importers:
       '@qbuzz/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@qbuzz/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@qbuzz/games':
+        specifier: workspace:*
+        version: link:../../packages/games
       '@qbuzz/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

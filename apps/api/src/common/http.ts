@@ -22,6 +22,11 @@ export function sessionCookieName(client: ClientApp, secure: boolean): string {
   return `${secure ? '__Host-' : ''}qbz_${client}_session`;
 }
 
+/** Opaque, http-only device cookie used by public play (participation limits, resuming). */
+export function deviceCookieName(secure: boolean): string {
+  return `${secure ? '__Host-' : ''}qbz_device`;
+}
+
 /** Parses If-Match values like "3", W/"3" or 3 into a version number. */
 export function parseIfMatch(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
