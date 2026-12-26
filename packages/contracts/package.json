@@ -1,0 +1,38 @@
+{
+  "name": "@qbuzz/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared API contracts: Zod schemas, route registry, authorization matrix and OpenAPI generation.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./openapi": {
+      "types": "./dist/openapi.d.ts",
+      "default": "./dist/openapi.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "openapi:generate": "node dist/scripts/generate-openapi.js ../../docs/architecture/openapi.json",
+    "openapi:check": "node dist/scripts/generate-openapi.js ../../docs/architecture/openapi.json --check"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@qbuzz/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
