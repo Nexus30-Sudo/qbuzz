@@ -385,6 +385,27 @@ describe('wheel style', () => {
     expect(back.body.appearance).toEqual({ ...ROYAL, brand: stored });
   });
 
+  it('stores the shine level, shows it to customers and rejects unknown levels', async () => {
+    const { campaign, qr } = await liveCampaign();
+    const path = `${base}/${campaign.id}/appearance`;
+    const flat = await marketer.put(
+      path,
+      { ...ROYAL, shine: 'flat' },
+      { 'If-Match': `"${campaign.version}"` },
+    );
+    expect(flat.status).toBe(200);
+    expect(flat.body.appearance).toEqual({ ...ROYAL, shine: 'flat' });
+    const view = await new Device(h.server).view(qr.code);
+    expect(view.body.appearance.shine).toBe('flat');
+    const sparkly = await marketer.put(
+      path,
+      { ...ROYAL, shine: 'sparkly' },
+      { 'If-Match': `"${flat.body.version}"` },
+    );
+    expect(sparkly.status).toBe(422);
+    expect(sparkly.body.errors).toContainEqual(expect.objectContaining({ path: 'body.shine' }));
+  });
+
   it('needs all three brand colours, written as #rrggbb', async () => {
     const campaign = (await create(owner)).body as CampaignBody;
     const path = `${base}/${campaign.id}/appearance`;

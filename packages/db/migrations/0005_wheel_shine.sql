@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_appearance_shine_check" CHECK (appearance->>'shine' is null or appearance->>'shine' in ('glossy', 'soft', 'flat'));

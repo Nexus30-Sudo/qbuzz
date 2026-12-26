@@ -54,12 +54,15 @@ export function readAppearance(value: unknown): CampaignAppearance {
 
 /** Brand colours are stored in one spelling (lowercase #rrggbb), whatever the browser sent. */
 export function normaliseAppearance(appearance: CampaignAppearance): CampaignAppearance {
-  if (appearance.brand === undefined)
-    return { style: appearance.style, effects: appearance.effects };
-  const { main, second, highlight } = appearance.brand;
-  return {
+  const base: CampaignAppearance = {
     style: appearance.style,
     effects: appearance.effects,
+    ...(appearance.shine === undefined ? {} : { shine: appearance.shine }),
+  };
+  if (appearance.brand === undefined) return base;
+  const { main, second, highlight } = appearance.brand;
+  return {
+    ...base,
     brand: {
       main: main.toLowerCase(),
       second: second.toLowerCase(),
@@ -400,6 +403,7 @@ export class CampaignsService {
       metadata: {
         style: appearance.style,
         effects: appearance.effects,
+        ...(appearance.shine === undefined ? {} : { shine: appearance.shine }),
         ...(appearance.brand === undefined ? {} : { brand: appearance.brand }),
         version: row.version,
       },

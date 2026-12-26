@@ -5285,6 +5285,14 @@
           "effects": {
             "$ref": "#/components/schemas/CelebrationEffects"
           },
+          "shine": {
+            "type": "string",
+            "enum": [
+              "glossy",
+              "soft",
+              "flat"
+            ]
+          },
           "brand": {
             "$ref": "#/components/schemas/BrandColors"
           }
@@ -5312,6 +5320,14 @@
           },
           "effects": {
             "$ref": "#/components/schemas/CelebrationEffectsInput"
+          },
+          "shine": {
+            "type": "string",
+            "enum": [
+              "glossy",
+              "soft",
+              "flat"
+            ]
           },
           "brand": {
             "$ref": "#/components/schemas/BrandColorsInput"

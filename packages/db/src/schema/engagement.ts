@@ -5,7 +5,7 @@
  * Sprint 1 runs demo campaigns only: prizes have simulated stock and no real reward is issued
  * (`demo_mode` is forced true by a check constraint until the reward engine exists, QB-111).
  */
-import { WHEEL_STYLES } from '@qbuzz/contracts';
+import { WHEEL_SHINES, WHEEL_STYLES } from '@qbuzz/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -79,6 +79,10 @@ export const campaigns = pgTable(
     check(
       'campaigns_appearance_style_check',
       sql.raw(`appearance->>'style' in (${sqlList(WHEEL_STYLES)})`),
+    ),
+    check(
+      'campaigns_appearance_shine_check',
+      sql.raw(`appearance->>'shine' is null or appearance->>'shine' in (${sqlList(WHEEL_SHINES)})`),
     ),
     check(
       'campaigns_appearance_brand_check',

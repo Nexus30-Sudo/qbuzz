@@ -25,4 +25,13 @@ describe('campaign appearance', () => {
     expect(withMain('#0f766')).toBe(false);
     expect(withMain('#0f766e80')).toBe(false);
   });
+
+  it('takes glossy, soft or flat as the shine, and nothing else', () => {
+    const withShine = (shine: string) =>
+      CampaignAppearanceInput.safeParse({ style: 'neon', effects, shine }).success;
+    expect(withShine('glossy')).toBe(true);
+    expect(withShine('soft')).toBe(true);
+    expect(withShine('flat')).toBe(true);
+    expect(withShine('sparkly')).toBe(false);
+  });
 });

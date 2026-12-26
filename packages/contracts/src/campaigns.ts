@@ -61,6 +61,11 @@ export const WHEEL_STYLES = [
   'brand',
 ] as const;
 export const WheelStyle = z.enum(WHEEL_STYLES);
+
+/** How shiny the wheel looks. Absent means glossy (the look campaigns had before this choice). */
+export const WHEEL_SHINES = ['glossy', 'soft', 'flat'] as const;
+export const WheelShine = z.enum(WHEEL_SHINES);
+export type WheelShine = z.infer<typeof WheelShine>;
 export type WheelStyle = z.infer<typeof WheelStyle>;
 
 /**
@@ -89,7 +94,7 @@ function appearanceSchema(suffix: '' | 'Input') {
     })
     .meta({ id: `BrandColors${suffix}` });
   const appearance = z
-    .object({ style: WheelStyle, effects, brand: brand.optional() })
+    .object({ style: WheelStyle, effects, shine: WheelShine.optional(), brand: brand.optional() })
     .superRefine((value, context) => {
       if (value.style === 'brand' && value.brand === undefined) {
         context.addIssue({

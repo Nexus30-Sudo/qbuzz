@@ -36,6 +36,13 @@
       "when": 1798273302607,
       "tag": "0004_brand_colours",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798293042421,
+      "tag": "0005_wheel_shine",
+      "breakpoints": true
     }
   ]
 }
