@@ -14,7 +14,7 @@ import { cn } from '../cn';
 import { Confetti, createCelebrationSounds, vibrate } from './celebration';
 import { SpinWheel, type WheelSlice } from './spin-wheel';
 import { stageDecor } from './stage';
-import { STAGE_THEMES, WHEEL_THEMES } from './themes';
+import { stageThemeFor, wheelThemeFor } from './themes';
 
 export interface StageSlice extends WheelSlice {
   /** Chance in percent, listed under Chances & rules. */
@@ -101,9 +101,9 @@ export function PlayStage({
   children,
   frame = 'page',
 }: PlayStageProps) {
-  const { style, effects } = appearance;
-  const stage = STAGE_THEMES[style];
-  const wheel = WHEEL_THEMES[style];
+  const { style, effects, brand } = appearance;
+  const stage = stageThemeFor(style, brand);
+  const wheel = wheelThemeFor(style, brand);
   const sheetTitle = useId();
   const [soundOn, setSoundOn] = useState(readSoundPreference);
   const [burst, setBurst] = useState(0);
@@ -226,7 +226,7 @@ export function PlayStage({
       style={{ background: stage.background, color: stage.text, fontFamily: JAKARTA }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        {stageDecor(style).map((item, i) => (
+        {stageDecor(style, brand).map((item, i) => (
           <span
             key={i}
             className={cn(
@@ -337,6 +337,7 @@ export function PlayStage({
             <SpinWheel
               className="size-full"
               wheelStyle={style}
+              {...(brand === undefined ? {} : { brandColors: brand })}
               slices={slices}
               rotation={rotation}
               spinning={phase === 'spinning'}

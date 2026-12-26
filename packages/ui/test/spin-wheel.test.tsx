@@ -2,8 +2,14 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import * as fc from 'fast-check';
+import { DEFAULT_BRAND_COLORS } from '@qbuzz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  brandStyle,
+  labelOutline,
+  PREVIEW_BRAND_COLORS,
+  sliceColorIndex,
+  wheelThemeFor,
   Confetti,
   contrastRatio,
   labelColor,
@@ -174,5 +180,128 @@ describe('Confetti', () => {
     render(<Confetti burst={1} colors={['#f6c453']} shape="star" originY={300} />);
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(screen.queryByTestId('confetti')).toBeNull();
+  });
+});
+
+const hex = fc
+  .tuple(
+    fc.integer({ min: 0, max: 255 }),
+    fc.integer({ min: 0, max: 255 }),
+    fc.integer({ min: 0, max: 255 }),
+  )
+  .map(([r, g, b]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+const brandColors = fc.record({ main: hex, second: hex, highlight: hex });
+const INK = '#1b1729';
+
+/** The lightest colour page text can sit on: the page under its stronger glow. */
+function pageWorstCase(style: ReturnType<typeof brandStyle>): string {
+  const page = /#[0-9a-f]{6}/.exec(style.stage.background)?.[0] ?? '#000000';
+  const tinted = style.halos.map((halo) => {
+    const [r, g, b, a] = (/rgba\(([^)]+)\)/.exec(halo)?.[1] ?? '0,0,0,0').split(',').map(Number);
+    const color = `#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, '0')).join('')}`;
+    return mixHex(page, color, a ?? 0);
+  });
+  return tinted.reduce(
+    (x, y) => (contrastRatio('#ffffff', y) < contrastRatio('#ffffff', x) ? y : x),
+    page,
+  );
+}
+
+describe('odd slice counts', () => {
+  it('never gives the last slice the colour of the first slice beside it', () => {
+    for (const style of WHEEL_STYLE_ORDER) {
+      if (style === 'luxe') continue; // every Luxe slice is deliberately the same black
+      const theme = wheelThemeFor(style);
+      for (let count = 4; count <= 12; count += 1) {
+        const colors = Array.from({ length: count }, (_, i) => sliceColorIndex(theme, i, count));
+        colors.forEach((color, i) => {
+          expect(color, `${style}, ${count} slices, slice ${i}`).not.toBe(colors[(i + 1) % count]);
+        });
+      }
+    }
+  });
+});
+
+describe('labels under the shine', () => {
+  it.each(WHEEL_STYLE_ORDER)(
+    '%s: light labels stay at 4.5:1 at full shine (outline where needed)',
+    (style) => {
+      const theme = wheelThemeFor(style);
+      const colors = theme.slices.length + (theme.closingSlice === undefined ? 0 : 1);
+      for (let k = 0; k < colors; k += 1) {
+        const label = sliceLabelColor(theme, k);
+        const outline = labelOutline(theme, k);
+        if (outline !== undefined) {
+          expect(
+            contrastRatio(label, mixHex(outline, '#ffffff', theme.gloss)),
+            `${style} ${k}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+});
+
+describe('brand colours', () => {
+  it('starts from the same colours as the API default', () => {
+    expect(PREVIEW_BRAND_COLORS).toEqual(DEFAULT_BRAND_COLORS);
+    expect(brandStyle(DEFAULT_BRAND_COLORS).adjusted).toEqual([]);
+  });
+
+  it('keeps every label, button and page text readable whatever three colours are picked', async () => {
+    await fc.assert(
+      fc.property(brandColors, (colors) => {
+        const style = brandStyle(colors);
+        const { wheel, stage } = style;
+        const palette = [...wheel.slices, ...(wheel.closingSlice ? [wheel.closingSlice] : [])];
+        palette.forEach(([light, dark], k) => {
+          const text = sliceLabelColor(wheel, k);
+          const reading =
+            text === '#ffffff' ? mixHex(light, dark, 0.23) : mixHex(light, dark, 0.95);
+          expect(contrastRatio(text, reading)).toBeGreaterThanOrEqual(4.5);
+          const outline = labelOutline(wheel, k);
+          if (outline !== undefined)
+            expect(
+              contrastRatio(text, mixHex(outline, '#ffffff', wheel.gloss)),
+            ).toBeGreaterThanOrEqual(4.5);
+        });
+        const [hubLight, hubDark] = wheel.hub;
+        const hubReading =
+          wheel.hubText === INK ? mixHex(hubLight, hubDark, 0.73) : mixHex(hubLight, hubDark, 0.16);
+        expect(contrastRatio(wheel.hubText, hubReading)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(stage.cta[1], stage.cta[0])).toBeGreaterThanOrEqual(4.5);
+        const page = pageWorstCase(style);
+        expect(contrastRatio('#ffffff', mixHex(page, '#ffffff', 0.12))).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(stage.subtext, page)).toBeGreaterThanOrEqual(4.5);
+        for (const stop of stage.titleGradient.match(/#[0-9a-f]{6}/g) ?? [])
+          expect(contrastRatio(stop, page)).toBeGreaterThanOrEqual(3);
+      }),
+      { numRuns: 400 },
+    );
+  });
+
+  it('says which colours it darkened, so the merchant knows', () => {
+    expect(
+      brandStyle({ main: '#808080', second: '#ffffff', highlight: '#facc15' }).adjusted,
+    ).toEqual(['main']);
+  });
+
+  it('draws the wheel in the business colours', () => {
+    const { container } = render(
+      <SpinWheel
+        wheelStyle="brand"
+        brandColors={{ main: '#1e3a8a', second: '#fef3c7', highlight: '#e11d48' }}
+        slices={slices}
+        rotation={0}
+        spinning={false}
+        durationMs={4000}
+        label="Wheel"
+      />,
+    );
+    const stops = [...container.querySelectorAll('stop')].map((stop) =>
+      stop.getAttribute('stop-color'),
+    );
+    expect(stops).toContain('#1e3a8a');
+    expect(stops).toContain('#fef3c7');
   });
 });

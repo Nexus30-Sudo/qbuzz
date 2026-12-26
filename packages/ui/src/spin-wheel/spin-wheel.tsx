@@ -1,11 +1,11 @@
 'use client';
 
-import type { WheelStyle } from '@qbuzz/contracts';
+import type { BrandColors, WheelStyle } from '@qbuzz/contracts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../cn';
-import { mixHex, readableOn } from './color';
+import { contrastRatio, luminance, mixHex, readableOn } from './color';
 import { circlePath, pointAt, wedgePath } from './geometry';
-import { WHEEL_THEMES, type BulbKind, type WheelTheme } from './themes';
+import { wheelThemeFor, type BulbKind, type WheelTheme } from './themes';
 
 export interface WheelSlice {
   id: string;
@@ -13,8 +13,10 @@ export interface WheelSlice {
 }
 
 export interface SpinWheelProps {
-  /** One of the six approved styles. */
+  /** One of the approved styles. */
   wheelStyle?: WheelStyle;
+  /** The business's colours, for the brand style. */
+  brandColors?: BrandColors;
   slices: readonly WheelSlice[];
   /** Current rotation in degrees (clockwise). Change it, with spinning, to spin. */
   rotation: number;
@@ -72,18 +74,71 @@ export function prefersReducedMotion(): boolean {
   );
 }
 
+/** A style's slice colours, with its closing colour (if any) last. */
+function slicePalette(theme: WheelTheme): readonly (readonly [string, string])[] {
+  return theme.closingSlice === undefined ? theme.slices : [...theme.slices, theme.closingSlice];
+}
+
+/**
+ * Which colour slice `index` of `count` gets: the style's colours in turn, except that the last
+ * slice never repeats the colour of the first slice beside it.
+ */
+export function sliceColorIndex(theme: WheelTheme, index: number, count: number): number {
+  const colors = theme.slices.length;
+  if (count > 1 && index === count - 1 && count % colors === 1) {
+    if (theme.closingSlice !== undefined) return colors;
+    if (colors >= 3) return 1;
+  }
+  return index % colors;
+}
+
 /** Label colour for slice colour `k`, readable (4.5:1) where the label sits on the gradient. */
 export function sliceLabelColor(theme: WheelTheme, k: number): string {
-  const [light, dark] = theme.slices[k % theme.slices.length] ?? ['#ffffff', '#ffffff'];
+  const palette = slicePalette(theme);
+  const [light, dark] = palette[k % palette.length] ?? ['#ffffff', '#ffffff'];
   let background = mixHex(light, dark, 0.59);
   if (theme.sliceOpacity !== undefined)
     background = mixHex(background, theme.rim[1], 1 - theme.sliceOpacity);
-  return readableOn(background, theme.labels[k % theme.labels.length]);
+  const preferred =
+    k === theme.slices.length && theme.closingLabel !== undefined
+      ? theme.closingLabel
+      : theme.labels[k % theme.labels.length];
+  return readableOn(background, preferred);
 }
 
-/** A flat colour for slice colour `k`, for lists and legends shown next to the wheel. */
-export function sliceSwatch(theme: WheelTheme, k: number): string {
-  const [light, dark] = theme.slices[k % theme.slices.length] ?? ['#e2dfec', '#e2dfec'];
+/** The winning slice's brightest highlight (it flashes, then settles at 0.16). */
+const WIN_HIGHLIGHT = 0.34;
+
+/**
+ * A thin outline for a light label, in a deep shade of its slice, when the wheel's shine and the
+ * winner's highlight could wash its background out below 4.5:1. Measured against the outline, the
+ * label then stays readable anywhere on the wheel. Dark labels only gain contrast as the
+ * background lightens, so they never need one.
+ */
+export function labelOutline(theme: WheelTheme, k: number): string | undefined {
+  const label = sliceLabelColor(theme, k);
+  if (luminance(label) < 0.4) return undefined;
+  const palette = slicePalette(theme);
+  const [light, dark] = palette[k % palette.length] ?? ['#000000', '#000000'];
+  let background = mixHex(light, dark, 0.59);
+  if (theme.sliceOpacity !== undefined)
+    background = mixHex(background, theme.rim[1], 1 - theme.sliceOpacity);
+  const washed = mixHex(background, '#ffffff', 1 - (1 - WIN_HIGHLIGHT) * (1 - theme.gloss));
+  if (contrastRatio(label, washed) >= 4.5) return undefined;
+  let outline = dark;
+  for (
+    let step = 1;
+    step <= 20 && contrastRatio(label, mixHex(outline, '#ffffff', theme.gloss)) < 4.5;
+    step += 1
+  )
+    outline = mixHex(dark, '#000000', step * 0.05);
+  return outline;
+}
+
+/** A flat colour for slice `index` of `count`, for lists and legends shown next to the wheel. */
+export function sliceSwatch(theme: WheelTheme, index: number, count: number): string {
+  const palette = slicePalette(theme);
+  const [light, dark] = palette[sliceColorIndex(theme, index, count)] ?? ['#e2dfec', '#e2dfec'];
   return mixHex(light, dark, 0.5);
 }
 
@@ -162,6 +217,7 @@ function pointerParts(theme: WheelTheme, fill: string): Part[] {
  */
 export function SpinWheel({
   wheelStyle = 'classic',
+  brandColors,
   slices,
   rotation,
   spinning,
@@ -175,7 +231,7 @@ export function SpinWheel({
   label,
   className,
 }: SpinWheelProps) {
-  const theme = WHEEL_THEMES[wheelStyle];
+  const theme = wheelThemeFor(wheelStyle, brandColors);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [phase, setPhase] = useState(0);
   const [tilt, setTilt] = useState(0);
@@ -275,7 +331,7 @@ export function SpinWheel({
     pointer: `${uid}ptr`,
     glow: `${uid}glow`,
   };
-  const gradient = (k: number) => `${uid}c${k % theme.slices.length}`;
+  const gradient = (k: number) => `${uid}c${k}`;
   const showWin = winIndex >= 0 && !spinning;
   const names = slices.map((slice) => slice.label).join(', ');
   const hubFontSize = `${(theme.hubLabel.length > 4 ? 19 : 21) / 4.48}cqw`;
@@ -295,9 +351,9 @@ export function SpinWheel({
       <div role="img" aria-label={`${label}: ${names}`} className="size-full">
         <svg viewBox="-224 -224 448 448" className="size-full overflow-visible" aria-hidden="true">
           <defs>
-            {theme.slices.map(([light, dark], k) => (
+            {slicePalette(theme).map(([light, dark], k) => (
               <radialGradient
-                key={light + dark}
+                key={k}
                 id={gradient(k)}
                 cx="0"
                 cy="0"
@@ -361,39 +417,12 @@ export function SpinWheel({
               <path
                 key={slice.id}
                 d={wedgePath(index, count, R)}
-                fill={`url(#${gradient(index)})`}
+                fill={`url(#${gradient(sliceColorIndex(theme, index, count))})`}
                 fillOpacity={theme.sliceOpacity ?? 1}
                 stroke={theme.separator}
                 strokeWidth={theme.separatorWidth}
               />
             ))}
-            {slices.map((slice, index) => {
-              const text = theme.uppercase ? slice.label.toUpperCase() : slice.label;
-              const size = Math.min(
-                theme.fontSize,
-                Math.floor(112 / (Math.max(text.length, 1) * theme.charWidth)),
-              );
-              const middle = (index + 0.5) * angle;
-              const [x, y] = pointAt(middle, 114);
-              return (
-                <text
-                  key={slice.id}
-                  x={x}
-                  y={y}
-                  transform={`rotate(${middle - 90} ${x} ${y})`}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill={sliceLabelColor(theme, index)}
-                  fontFamily={theme.font}
-                  fontSize={size}
-                  fontWeight={theme.fontWeight}
-                  fontStyle={theme.italic === true ? 'italic' : 'normal'}
-                  letterSpacing={theme.letterSpacing}
-                >
-                  {text.length > 16 ? `${text.slice(0, 15)}…` : text}
-                </text>
-              );
-            })}
             {showWin ? (
               <path
                 d={wedgePath(winIndex, count, R - 3)}
@@ -404,6 +433,43 @@ export function SpinWheel({
                 strokeLinejoin="round"
               />
             ) : null}
+            {slices.map((slice, index) => {
+              const text = theme.uppercase ? slice.label.toUpperCase() : slice.label;
+              const size = Math.min(
+                theme.fontSize,
+                Math.floor(112 / (Math.max(text.length, 1) * theme.charWidth)),
+              );
+              const middle = (index + 0.5) * angle;
+              const [x, y] = pointAt(middle, 114);
+              const colorIndex = sliceColorIndex(theme, index, count);
+              const outline = labelOutline(theme, colorIndex);
+              return (
+                <text
+                  key={slice.id}
+                  x={x}
+                  y={y}
+                  transform={`rotate(${middle - 90} ${x} ${y})`}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={sliceLabelColor(theme, colorIndex)}
+                  {...(outline === undefined
+                    ? {}
+                    : {
+                        stroke: outline,
+                        strokeWidth: Math.max(2, size * 0.16),
+                        strokeLinejoin: 'round' as const,
+                        paintOrder: 'stroke',
+                      })}
+                  fontFamily={theme.font}
+                  fontSize={size}
+                  fontWeight={theme.fontWeight}
+                  fontStyle={theme.italic === true ? 'italic' : 'normal'}
+                  letterSpacing={theme.letterSpacing}
+                >
+                  {text.length > 16 ? `${text.slice(0, 15)}…` : text}
+                </text>
+              );
+            })}
           </g>
 
           <circle r={R} fill={`url(#${ids.gloss})`} />

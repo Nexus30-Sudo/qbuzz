@@ -1,9 +1,11 @@
 /**
- * The six approved Spin & Win styles (design canvas "QBUZZ spin wheel themes", approved
- * 26 Dec 2026). Wheel tokens drive <SpinWheel>; stage tokens drive the customer page around it.
- * A few slice colours are a shade darker than the canvas so white labels reach 4.5:1 contrast.
+ * The approved Spin & Win styles (design canvas "QBUZZ spin wheel themes", approved 26 Dec 2026):
+ * six fixed styles plus "Your brand colours", built from a business's own three colours. Wheel
+ * tokens drive <SpinWheel>; stage tokens drive the customer page around it. A few slice colours are
+ * a shade darker than the canvas so white labels reach 4.5:1 contrast.
  */
-import type { WheelStyle } from '@qbuzz/contracts';
+import type { BrandColors, WheelStyle } from '@qbuzz/contracts';
+import { contrastRatio, luminance, mixHex, readableOn } from './color';
 
 export type BulbKind = 'bulb' | 'stud' | 'marigold' | 'star' | 'diamond';
 export type PointerKind = 'arrow' | 'pin' | 'flame' | 'crystal' | 'needle' | 'triangle';
@@ -33,6 +35,12 @@ export interface WheelTheme {
   slices: readonly (readonly [string, string])[];
   /** Preferred label colour per slice colour; a readable fallback replaces any below 4.5:1. */
   labels: readonly string[];
+  /**
+   * For two-colour styles: the last slice's colour when the count is odd, so it never matches
+   * the first slice beside it.
+   */
+  closingSlice?: readonly [string, string];
+  closingLabel?: string;
   separator: string;
   separatorWidth: number;
   rim: readonly [string, string];
@@ -84,6 +92,7 @@ export const WHEEL_STYLE_ORDER: readonly WheelStyle[] = [
   'festive',
   'cosmic',
   'luxe',
+  'brand',
   'classic',
 ];
 
@@ -116,6 +125,11 @@ export const STYLE_INFO: Record<
     mood: 'Quiet black and champagne gold.',
     bestFor: ['Salons', 'Fine dining', 'Boutiques'],
   },
+  brand: {
+    name: 'Your brand colours',
+    mood: 'Use your own colours. We keep the labels easy to read.',
+    bestFor: ['Any brand', 'Chains', 'Franchises'],
+  },
   classic: {
     name: 'QBUZZ Classic',
     mood: 'Clean, bright and on-brand. Works anywhere.',
@@ -124,6 +138,184 @@ export const STYLE_INFO: Record<
 };
 
 const JAKARTA = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+const INK = '#1b1729';
+const WHITE = '#ffffff';
+const BLACK = '#000000';
+
+/** Colours the brand style starts from; the same as DEFAULT_BRAND_COLORS in the contracts (tested). */
+export const PREVIEW_BRAND_COLORS: BrandColors = {
+  main: '#0f766e',
+  second: '#f97362',
+  highlight: '#facc15',
+};
+
+export type BrandColorKey = keyof BrandColors;
+
+interface Swatch {
+  light: string;
+  dark: string;
+  text: string;
+  adjusted: boolean;
+}
+
+/**
+ * A brand colour made safe for text. `lighten` is how much lighter the gradient starts; `from` and
+ * `to` are where text starts and ends along the gradient (0 = light end, 1 = dark end). The colour
+ * is kept if white or ink text reaches 4.5:1 over that whole stretch; otherwise it is darkened in 5%
+ * steps until white text does.
+ */
+function brandSwatch(color: string, lighten: number, from: number, to: number): Swatch {
+  for (let step = 0; step <= 16; step += 1) {
+    const dark = step === 0 ? color : mixHex(color, BLACK, step * 0.05);
+    const light = mixHex(dark, WHITE, lighten);
+    const onWhite = contrastRatio(WHITE, mixHex(light, dark, from));
+    const onInk = contrastRatio(INK, mixHex(light, dark, to));
+    if (Math.max(onWhite, onInk) >= 4.5) {
+      return { light, dark, text: onWhite >= onInk ? WHITE : INK, adjusted: step > 0 };
+    }
+  }
+  const dark = mixHex(color, BLACK, 0.85);
+  return { light: mixHex(dark, WHITE, lighten), dark, text: WHITE, adjusted: true };
+}
+
+/** The strongest tint (up to `max`) a halo can add before white text over it, even on a chip, drops below 4.6:1. */
+function haloAlpha(page: string, color: string, max: number): number {
+  for (let alpha = max; alpha > 0.001; alpha -= 0.05) {
+    if (contrastRatio(WHITE, mixHex(mixHex(page, color, alpha), WHITE, 0.12)) >= 4.6) {
+      return Math.round(alpha * 100) / 100;
+    }
+  }
+  return 0;
+}
+
+function rgba(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+export interface BrandStyle {
+  wheel: WheelTheme;
+  stage: StageTheme;
+  /** Soft background glows behind the page (rgba), strong only where text stays readable. */
+  halos: readonly [string, string];
+  /** Which colours are used a shade darker so text on them stays readable. */
+  adjusted: readonly BrandColorKey[];
+}
+
+const BRAND_SOUND = { tick: 1600, wave: 'square', win: [523, 659, 784, 1047] } as const;
+const brandStyles = new Map<string, BrandStyle>();
+
+/** "Your brand colours", built from the business's three colours (cached per colour set). */
+export function brandStyle(colors: BrandColors): BrandStyle {
+  const main = colors.main.toLowerCase();
+  const second = colors.second.toLowerCase();
+  const highlight = colors.highlight.toLowerCase();
+  const key = main + second + highlight;
+  const cached = brandStyles.get(key);
+  if (cached !== undefined) return cached;
+
+  const first = brandSwatch(main, 0.12, 0.23, 0.95);
+  const other = brandSwatch(second, 0.12, 0.23, 0.95);
+  const closing = brandSwatch(highlight, 0.12, 0.23, 0.95);
+  const hub = brandSwatch(highlight, 0.3, 0.16, 0.73);
+  const cta = brandSwatch(highlight, 0, 0, 0);
+
+  // The page is the main colour, darkened until white text reads at 4.6:1 even on a chip.
+  let depth = 0.25;
+  while (depth < 0.9 && contrastRatio(WHITE, mixHex(mixHex(main, BLACK, depth), WHITE, 0.12)) < 4.6)
+    depth += 0.05;
+  const page = mixHex(main, BLACK, depth);
+  const secondAlpha = haloAlpha(page, second, 0.35);
+  const highlightAlpha = haloAlpha(page, highlight, 0.3);
+  // The lightest colour any page text can sit on: the bare page or the page under a glow.
+  const top = [
+    page,
+    mixHex(page, second, secondAlpha),
+    mixHex(page, highlight, highlightAlpha),
+  ].reduce((lightest, next) => (luminance(next) > luminance(lightest) ? next : lightest));
+  const lift = (color: string) => {
+    let lifted = mixHex(color, WHITE, 0.5);
+    for (let step = 0; step < 10 && contrastRatio(lifted, top) < 3; step += 1)
+      lifted = mixHex(lifted, WHITE, 0.2);
+    return lifted;
+  };
+
+  const style: BrandStyle = {
+    wheel: {
+      font: JAKARTA,
+      fontWeight: 800,
+      uppercase: false,
+      letterSpacing: -0.2,
+      fontSize: 20,
+      charWidth: 0.55,
+      slices: [
+        [first.light, first.dark],
+        [other.light, other.dark],
+      ],
+      labels: [first.text, other.text],
+      closingSlice: [closing.light, closing.dark],
+      closingLabel: closing.text,
+      separator: WHITE,
+      separatorWidth: 2.5,
+      rim: [mixHex(main, BLACK, 0.12), mixHex(main, BLACK, 0.55)],
+      rings: [
+        { r: 180, stroke: highlight, width: 5 },
+        { r: 212, stroke: mixHex(highlight, WHITE, 0.35), width: 2 },
+      ],
+      bulb: 'bulb',
+      bulbs: 20,
+      bulbOn: mixHex(highlight, WHITE, 0.6),
+      bulbOff: mixHex(highlight, BLACK, 0.35),
+      glow: highlight,
+      hub: [hub.light, hub.dark],
+      hubRing: WHITE,
+      hubText: hub.text,
+      hubLabel: 'SPIN',
+      pointer: 'triangle',
+      pointerFill: [mixHex(highlight, WHITE, 0.3), highlight],
+      pointerStroke: WHITE,
+      pointerPivot: '50% 15%',
+      pointerAngle: 0,
+      gloss: 0.3,
+    },
+    stage: {
+      background: `radial-gradient(110% 80% at 50% 36%, ${page} 0%, ${mixHex(main, BLACK, Math.min(0.92, depth + 0.3))} 55%, ${mixHex(main, BLACK, Math.min(0.95, depth + 0.55))} 100%)`,
+      text: WHITE,
+      subtext: readableOn(top, mixHex(WHITE, second, 0.3)),
+      chip: 'rgba(255,255,255,0.1)',
+      chipBorder: 'rgba(255,255,255,0.35)',
+      titleFont: JAKARTA,
+      titleWeight: 800,
+      titleItalic: false,
+      titleUppercase: false,
+      titleLetterSpacing: '-0.02em',
+      titleSize: 34,
+      titleGradient: `linear-gradient(90deg, ${lift(highlight)}, ${lift(second)})`,
+      cta: [
+        cta.dark,
+        cta.text,
+        mixHex(cta.dark, WHITE, 0.4),
+        `0 12px 26px ${mixHex(highlight, BLACK, 0.5)}66`,
+      ],
+      card: [WHITE, INK, WHITE],
+      confetti: [main, second, highlight, WHITE],
+      confettiShape: 'ribbon',
+      sound: BRAND_SOUND,
+    },
+    halos: [rgba(second, secondAlpha), rgba(highlight, highlightAlpha)],
+    adjusted: [
+      ...(first.adjusted ? (['main'] as const) : []),
+      ...(other.adjusted ? (['second'] as const) : []),
+      ...(hub.adjusted || cta.adjusted || closing.adjusted ? (['highlight'] as const) : []),
+    ],
+  };
+  if (brandStyles.size >= 64) {
+    const oldest = brandStyles.keys().next().value;
+    if (oldest !== undefined) brandStyles.delete(oldest);
+  }
+  brandStyles.set(key, style);
+  return style;
+}
 
 export const WHEEL_THEMES: Record<WheelStyle, WheelTheme> = {
   royal: {
@@ -138,6 +330,8 @@ export const WHEEL_THEMES: Record<WheelStyle, WheelTheme> = {
       ['#e0222c', '#7a0a10'],
     ],
     labels: ['#6b0a10', '#ffe9a8'],
+    closingSlice: ['#a8173f', '#4f0718'],
+    closingLabel: '#ffe9a8',
     separator: '#f6d27a',
     separatorWidth: 2,
     rim: ['#d01e28', '#5a070c'],
@@ -314,6 +508,9 @@ export const WHEEL_THEMES: Record<WheelStyle, WheelTheme> = {
     pointerAngle: 0,
     gloss: 0.16,
   },
+  get brand(): WheelTheme {
+    return brandStyle(PREVIEW_BRAND_COLORS).wheel;
+  },
   classic: {
     font: JAKARTA,
     fontWeight: 800,
@@ -481,6 +678,9 @@ export const STAGE_THEMES: Record<WheelStyle, StageTheme> = {
     confettiShape: 'flake',
     sound: { tick: 1100, wave: 'triangle', win: [440, 554, 659, 880] },
   },
+  get brand(): StageTheme {
+    return brandStyle(PREVIEW_BRAND_COLORS).stage;
+  },
   classic: {
     background: 'radial-gradient(100% 65% at 50% 34%, #ffffff 0%, #f4f1ff 55%, #e7e0ff 100%)',
     text: '#1b1729',
@@ -501,3 +701,13 @@ export const STAGE_THEMES: Record<WheelStyle, StageTheme> = {
     sound: { tick: 1600, wave: 'square', win: [523, 659, 784, 1047] },
   },
 };
+
+/** The wheel tokens for a style; the brand style uses the business's colours. */
+export function wheelThemeFor(style: WheelStyle, brand?: BrandColors): WheelTheme {
+  return style === 'brand' ? brandStyle(brand ?? PREVIEW_BRAND_COLORS).wheel : WHEEL_THEMES[style];
+}
+
+/** The page tokens for a style; the brand style uses the business's colours. */
+export function stageThemeFor(style: WheelStyle, brand?: BrandColors): StageTheme {
+  return style === 'brand' ? brandStyle(brand ?? PREVIEW_BRAND_COLORS).stage : STAGE_THEMES[style];
+}

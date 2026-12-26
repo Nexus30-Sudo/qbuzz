@@ -1,5 +1,6 @@
+import type { BrandColors } from '@qbuzz/contracts';
 import { seededRandom } from './celebration';
-import type { DecorKind } from './themes';
+import { brandStyle, PREVIEW_BRAND_COLORS, type DecorKind } from './themes';
 
 /** One decorative shape behind the customer page (sparkles, petals, stars…). */
 export interface DecorItem {
@@ -16,11 +17,16 @@ export interface DecorItem {
   twinkle: boolean;
 }
 
-const cache = new Map<DecorKind, DecorItem[]>();
+const cache = new Map<string, DecorItem[]>();
 
-/** Decor for a 390×844 phone stage; deterministic per style. */
-export function stageDecor(kind: DecorKind): DecorItem[] {
-  const cached = cache.get(kind);
+/** Decor for a 390×844 phone stage; deterministic per style (and per colour set for the brand style). */
+export function stageDecor(kind: DecorKind, brand?: BrandColors): DecorItem[] {
+  const colors = brand ?? PREVIEW_BRAND_COLORS;
+  const key =
+    kind === 'brand'
+      ? `brand:${colors.main}${colors.second}${colors.highlight}`.toLowerCase()
+      : kind;
+  const cached = cache.get(key);
   if (cached !== undefined) return cached;
   const random = seededRandom(kind.length * 977 + 13);
   const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -126,6 +132,28 @@ export function stageDecor(kind: DecorKind): DecorItem[] {
         'linear-gradient(90deg, rgba(217,187,126,0), rgba(217,187,126,0.6), rgba(217,187,126,0))',
     }));
     add(34, () => dot(1 + random() * 1.8, '#d9bb7e', { opacity: 0.75 }));
+  } else if (kind === 'brand') {
+    // Soft glows in the second and highlight colours, only as strong as readable text allows.
+    const [first, second] = brandStyle(colors).halos;
+    add(1, () => ({
+      x: -100,
+      y: 70,
+      width: 320,
+      height: 320,
+      opacity: 0.8,
+      background: first,
+      filter: 'blur(55px)',
+    }));
+    add(1, () => ({
+      x: 190,
+      y: 540,
+      width: 300,
+      height: 300,
+      opacity: 0.8,
+      background: second,
+      filter: 'blur(55px)',
+    }));
+    add(16, () => dot(2 + random() * 2.5, '#ffffff', { opacity: 0.55 }));
   } else {
     add(1, () => ({
       x: -90,
@@ -147,6 +175,10 @@ export function stageDecor(kind: DecorKind): DecorItem[] {
     }));
     add(12, () => dot(5, '#8e72f9', { opacity: 0.4 }));
   }
-  cache.set(kind, items);
+  if (cache.size >= 64) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, items);
   return items;
 }

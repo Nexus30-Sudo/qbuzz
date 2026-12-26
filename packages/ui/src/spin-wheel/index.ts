@@ -26,7 +26,9 @@ export {
   type StageSlice,
 } from './play-stage';
 export {
+  labelOutline,
   prefersReducedMotion,
+  sliceColorIndex,
   sliceLabelColor,
   sliceSwatch,
   SPIN_EASING,
@@ -36,10 +38,16 @@ export {
 } from './spin-wheel';
 export { stageDecor, type DecorItem } from './stage';
 export {
+  brandStyle,
+  PREVIEW_BRAND_COLORS,
   STAGE_THEMES,
+  stageThemeFor,
   STYLE_INFO,
   WHEEL_STYLE_ORDER,
   WHEEL_THEMES,
+  wheelThemeFor,
+  type BrandColorKey,
+  type BrandStyle,
   type ConfettiShape,
   type StageTheme,
   type WheelTheme,
