@@ -2,6 +2,24 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-26 — Code on GitHub; first CI run green
+
+**Summary:** The owner created `Nexus30-Sudo/qbuzz` and gave the Claude GitHub App access. `main` (bootstrap commit)
+and `feat/phase-0-foundations` are pushed, and [PR #1](https://github.com/Nexus30-Sudo/qbuzz/pull/1) is open for the
+Phase 0 gate review (QB-019).
+
+| Check (GitHub Actions, [run 51888827854](https://github.com/Nexus30-Sudo/qbuzz/actions/runs/51888827854)) | Result |
+| --- | --- |
+| Format, lint, typecheck, unit tests, build | pass in 1 min 38 s; 80 unit tests; 36/36 turbo tasks |
+| Integration tests (PostgreSQL 16 service) | pass in 49 s; 71 tests (db 17, worker 5, api 49) |
+| Dependency audit and secret scan (gitleaks) | pass in 20 s |
+
+**Not done:** branch protection. Claude sessions cannot write that setting (the GitHub proxy returns 403 for the
+protection API), and GitHub Free offers it for private repositories only on paid plans. Recommended settings are in
+`CONTRIBUTING.md` (R-11).
+
+**Next:** owner reviews PR #1; merge after approval; then Sprint 1.
+
 ## 2026-12-26 — Phase 0 foundations built (Sprint 0)
 
 **Summary:** Phase 0 / EP01 foundations are implemented and pass all checks locally. The owner created the private repo

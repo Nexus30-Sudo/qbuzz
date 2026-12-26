@@ -11,8 +11,8 @@ check; feature flag/release plan where relevant; rollback considered; demo-able.
 
 | ID | Story | Pri | Status | Acceptance criteria (summary) | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| QB-001 | Monorepo, tooling, governance docs | P0 | done* | pnpm + Turborepo; strict TS; lint/format; README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY | `pnpm check` passes |
-| QB-002 | CI pipeline | P0 | done* | Format, lint, typecheck, unit, build, OpenAPI drift, integration on PostgreSQL 16, dependency audit, secret scan | `.github/workflows/ci.yml` (runs on GitHub after push) |
+| QB-001 | Monorepo, tooling, governance docs | P0 | done | pnpm + Turborepo; strict TS; lint/format; README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY | `pnpm check` passes |
+| QB-002 | CI pipeline | P0 | done | Format, lint, typecheck, unit, build, OpenAPI drift, integration on PostgreSQL 16, dependency audit, secret scan | `.github/workflows/ci.yml` (runs on GitHub after push) |
 | QB-003 | Architecture docs, ADRs, threat model, test strategy | P0 | done | Documents exist and match the code | `docs/architecture`, `docs/security`, `docs/testing` |
 | QB-004 | Product and planning docs | P0 | done | PRD, module register, game catalogue, user flows, roadmap, backlog, RAID, decisions | `docs/product`, `docs/planning` |
 | QB-005 | Database foundation with RLS | P0 | done | Given a tenant context, when querying tenant tables, then only that tenant's rows are visible; writes for another tenant fail; composite FKs block cross-tenant links; audit tables append-only; guardrail fails if a tenant table lacks RLS | `packages/db/test/*.int.test.ts` (17 tests) |
@@ -31,8 +31,6 @@ check; feature flag/release plan where relevant; rollback considered; demo-able.
 | QB-018 | OpenAPI generation | P1 | done | Generated from contracts; CI fails if stale | `pnpm openapi:check` |
 | QB-019 | Phase 0 gate review | P0 | todo | Owner approves scope, UX direction, architecture/test plan | — |
 | QB-020 | Container images + environment plan | P1 | blocked | Dockerfiles for api/worker/web; staging/prod topology; blocked on hosting decision (DEP-02) | — |
-
-\* Done locally; becomes visible on GitHub once the repository exists (I-01).
 
 ## Phase 1 — MVP / pilot
 

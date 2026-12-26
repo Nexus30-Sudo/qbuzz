@@ -67,7 +67,7 @@ domain-ownership verification.
 
 | Milestone | Target (relative) | Status |
 | --- | --- | --- |
-| M0.1 Repository + foundations PR | Week 1 | Code ready; waiting for GitHub repo (I-01) |
+| M0.1 Repository + foundations PR | Week 1 | PR #1 open, CI green; waiting for owner review (QB-019) |
 | M0.2 Phase 0 gate review with owner | Week 2–3 | Pending |
 | M1.1 First demo: Spin & Win with simulated stock (plan "first sprint goal") | Week 5 | Planned |
 | M1.2 Transactional rewards + staff redemption hardened | Week 7 | Planned |

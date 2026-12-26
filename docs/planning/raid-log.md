@@ -16,7 +16,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | R-08 | **DPDP obligations** apply from May 2027, close to launch. | M | H | Consent/notice/retention built in Phases 1–2; counsel review. | Product + counsel | Open |
 | R-09 | **Low-end phone performance** for animated games. | M | M | CSS/Canvas, no heavy game engine, performance budget, real-device tests. | Eng | Open |
 | R-10 | **Single-agent continuity:** most code written by AI agents across sessions. | M | M | Handoff doc, AGENTS.md, ADRs, contract tests, PR reviews by owner. | Eng lead | Mitigated |
-| R-11 | **Unreviewed code reaching main** (GitHub branch protection for private repos requires a paid plan: Pro, Team or Enterprise). | M | M | PR workflow by convention; owner reviews and merges; CI must pass. | Owner | Open |
+| R-11 | **Unreviewed code reaching main** (GitHub branch protection for private repos requires a paid plan: Pro, Team or Enterprise). | M | M | PR workflow by convention; owner reviews and merges; CI must pass. If the plan allows, the owner enables branch protection with the settings in `CONTRIBUTING.md` (Claude sessions cannot change it). | Owner | Open |
 | R-12 | **Infrastructure cost overrun** once hosting is chosen. | L | M | No paid resources without approval; cost estimate per environment before provisioning. | Owner | Open |
 | R-13 | **Dependency churn** (very new majors: Next 16, NestJS 12, Vitest 5, TS 6). | M | L | Pinned versions via pnpm catalog, Dependabot, CI on every PR. | Eng | Open |
 
@@ -36,7 +36,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 
 | ID | Issue | Impact | Next step | Status |
 | --- | --- | --- | --- | --- |
-| I-01 | Repo `Nexus30-Sudo/qbuzz` exists (created by the owner), but the Claude GitHub App has not been given access to it, so pushes are refused (HTTP 403). | Code cannot be pushed; CI cannot run on GitHub. | Owner adds `qbuzz` to the Claude GitHub App's repository access. | Waiting on owner |
+| I-01 | GitHub repository and push access. | Code could not be pushed; CI could not run on GitHub. | Owner created `Nexus30-Sudo/qbuzz` and gave the Claude GitHub App access (26 Dec 2026). Code pushed, PR #1 open, CI green. | Resolved |
 | I-02 | Docker daemon is not available in the build sandbox. | `compose.yaml` validated with `docker compose config` but containers were not started here. | First run on a developer machine or in CI. | Open |
 | I-03 | ESLint 9 is deprecated; eslint-plugin-jsx-a11y does not support ESLint 10 yet. | Tooling upgrade blocked. | Track as TD-04. | Open |
 

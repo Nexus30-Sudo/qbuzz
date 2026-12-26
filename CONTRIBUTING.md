@@ -9,6 +9,18 @@
 4. Open a pull request using the template; link the backlog item; list how you tested.
 5. CI must be green. The product owner reviews and merges. `main` stays releasable.
 
+## Branch protection for `main`
+
+GitHub offers branch protection for private repositories only on paid plans (Pro, Team or Enterprise), and Claude
+sessions cannot change it. If the plan allows, the owner sets these rules for `main` in the repository's
+**Settings → Branches**:
+
+- Require a pull request before merging (0 required approvals while one person reviews; raise it when the team grows).
+- Require status checks to pass, with the branch up to date: `Format, lint, typecheck, unit tests, build`,
+  `Integration tests (PostgreSQL 16)` and `Dependency audit and secret scan`.
+- Require conversations to be resolved before merging.
+- Block force pushes and branch deletion. Keep owner bypass available for emergencies.
+
 ## Code standards
 
 - See [AGENTS.md](AGENTS.md) (applies to humans too): contract-first routes, RLS for tenant tables, idempotency and

@@ -8,8 +8,8 @@ Phase 0 foundations are built and tested locally: monorepo, CI definition, Postg
 staff authentication with per-app sessions and CSRF, RBAC with branch scope, tenant onboarding, invitations, member
 management, locations with idempotency and optimistic concurrency, audit logs, transactional outbox and worker, game SDK
 with Spin & Win server rules, QBUZZ design system and five Next.js apps (dashboard, admin and staff wired to the API).
-Everything passes format, lint, typecheck, unit, integration and build. The repo is `Nexus30-Sudo/qbuzz`; the code is
-not on GitHub yet because the Claude GitHub App cannot push to it until the owner grants access (I-01).
+Everything passes format, lint, typecheck, unit, integration and build, locally and in GitHub Actions. The code is on
+GitHub (`Nexus30-Sudo/qbuzz`): `main` holds the bootstrap commit and PR #1 holds Phase 0, waiting for owner review.
 
 ## Where things are
 
@@ -42,15 +42,16 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 
 ## Blockers and decisions waiting on the owner
 
-1. **Give the Claude GitHub App access to `Nexus30-Sudo/qbuzz`** (repo created; pushes refused until then — I-01).
-2. Phase 0 gate: approve scope, UX direction (see screenshots in `docs/design/phase-0/`), architecture and test plan (QB-019).
-3. Trademark/domain check for "QBUZZ" (R-01).
-4. Hosting choice and budget (DEP-02) → unblocks Dockerfiles/staging (QB-020), backups, monitoring.
-5. OTP/e-mail providers (GAP-01, DEP-03); start DLT/WhatsApp paperwork early.
-6. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04), retention periods (GAP-05),
+1. **Phase 0 gate: review [PR #1](https://github.com/Nexus30-Sudo/qbuzz/pull/1)** — approve scope, UX direction (see
+   screenshots in `docs/design/phase-0/`), architecture and test plan (QB-019).
+2. Trademark/domain check for "QBUZZ" (R-01).
+3. Hosting choice and budget (DEP-02) → unblocks Dockerfiles/staging (QB-020), backups, monitoring.
+4. OTP/e-mail providers (GAP-01, DEP-03); start DLT/WhatsApp paperwork early.
+5. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04), retention periods (GAP-05),
    device matrix (GAP-07), session lifetimes (D-018), CI trigger policy (D-019).
-7. Legal review plan for promotional games and DPDP (DEP-06).
-8. Branch protection needs a paid GitHub plan for a private repo (R-11) — keep the convention or upgrade.
+6. Legal review plan for promotional games and DPDP (DEP-06).
+7. Branch protection: needs a paid GitHub plan for a private repo; if available, the owner sets it with the settings in
+   `CONTRIBUTING.md`, otherwise the PR convention stays (R-11).
 
 ## Known limitations (honest list)
 
@@ -58,12 +59,12 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - Rate limiting is per process (TD-03); web CSP allows inline scripts (TD-02).
 - Invitation links are copied manually (no e-mail provider yet).
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
-- Branch protection is not available on GitHub Free for private repositories (needs Pro, Team or Enterprise — owner
-  decision, R-11). Main is protected by convention only.
+- Branch protection is off. Claude sessions cannot change it (the GitHub proxy blocks that API), and GitHub Free does
+  not offer it for private repositories (needs Pro, Team or Enterprise). `main` is protected by convention only (R-11).
 - Customer app, staff redemption and agency portal are shells — their features are Phase 1 (customer, staff) and Phase 4 (agency).
 
 ## Next tasks (in order)
 
-1. Push `main` (bootstrap) and `feat/phase-0-foundations`, open the PR, let CI run, fix anything CI finds.
-2. Phase 0 gate review with the owner.
-3. Sprint 1: experiences → campaigns → QR → sessions → Spin & Win demo with simulated stock (see current sprint).
+1. Phase 0 gate review of PR #1 with the owner; fix anything the review finds.
+2. Merge PR #1 after the owner approves (the owner merges, or tells Claude to).
+3. Sprint 1 on a new branch from `main`: experiences → campaigns → QR → sessions → Spin & Win demo with simulated stock (see current sprint).

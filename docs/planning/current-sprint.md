@@ -7,8 +7,8 @@ authentication, RBAC with branch scope, invitations, audit, outbox, design syste
 
 | Story | Status | Notes |
 | --- | --- | --- |
-| QB-001 Monorepo, tooling, governance | done (local) | Push waits for the GitHub repo (I-01) |
-| QB-002 CI pipeline | done (local) | First GitHub run after push |
+| QB-001 Monorepo, tooling, governance | done | On GitHub: `Nexus30-Sudo/qbuzz`, PR #1 |
+| QB-002 CI pipeline | done | First GitHub run on PR #1: all 3 jobs green |
 | QB-003 Architecture, ADRs, threat model, test strategy | done | |
 | QB-004 Product and planning docs | done | |
 | QB-005 Database foundation with RLS | done | 17 DB integration tests |
@@ -28,7 +28,7 @@ authentication, RBAC with branch scope, invitations, audit, outbox, design syste
 | QB-019 Phase 0 gate review | **todo — owner** | Review PR, approve scope/UX/architecture |
 | QB-020 Container images + environment plan | **blocked** | Needs hosting decision (DEP-02) |
 
-**Blockers:** Claude GitHub App access to `Nexus30-Sudo/qbuzz` (I-01); hosting decision for QB-020.
+**Blockers:** owner review of PR #1 (QB-019); hosting decision for QB-020.
 
 ## Next sprint (proposed) — Sprint 1, Phase 1 start
 
