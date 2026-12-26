@@ -74,3 +74,28 @@ colours stored, shown and kept; brand colours required and checked; shine stored
 slice, odd slice counts, brand colours as a property test over random colour sets, wheel geometry for both pointer
 positions, the customer stage, confetti, the wheel reporting its stop exactly once, the PUT client). Totals: 132 unit
 tests, 96 integration tests.
+
+## Sprint 2, part 1 — vouchers and staff redemption (started 26 Dec 2026)
+
+**Goal from the plan:** "harden transaction and staff redemption before additional game modules". The owner asked
+engineering to choose the next step. Branch `feat/QB-112-vouchers-and-redemption`, stacked on PR #3.
+
+Server first; every new screen (customer voucher, cashier redeem, approvals) is mocked up for the owner before it is
+built. Campaigns stay in demo mode: real-value public prizes need customer verification by OTP, which waits on the
+owner's choice of SMS/e-mail provider (R-07, R-14, GAP-01/02).
+
+| Story | Status | Notes |
+| --- | --- | --- |
+| QB-112 Issue a voucher on every win | done (server, demo scope) | One per win, in the spin transaction; code derived from a server key, only a keyed hash stored; valid to midnight at the branch 30 days on; shown again after reloads and on later days (ADR 0015) |
+| QB-113 Staff check, redeem, undo | done (server) | Branch in the path; check (minimal preview), redeem exactly once, branch history, undo requests approved by a manager; an approved undo gives the voucher back; audited |
+| Voucher and counter screens | **waiting for owner approval** | Design canvas "QBUZZ vouchers and counter screens": 2 customer screens, 5 counter screens, 2 manager screens. Built only after approval |
+| QB-113 rest: revoke, reconciliation export | later | |
+| Real-value vouchers | **blocked** | Need OTP-verified customers: SMS/e-mail provider decision (R-07, R-14, GAP-01/02) |
+
+**Tests added:** 17 API integration tests (voucher on every win and none on a blank slice; same voucher after retry,
+reload and on another day, to that phone only; code never stored or sent in events; preview however the code is typed;
+redeem exactly once with replay; 8 simultaneous redeems → 1 success; any branch; branch scope, other businesses and
+other apps refused; unknown and archived branches; unknown, malformed and expired codes; branch history by page; the
+runtime role cannot edit or delete records; undo asked, approved and voucher back; manager's own undo; rejected undo;
+approvals limited to the approver's branches, finance anywhere), 2 database guardrail tests, 4 contract tests and 6
+unit tests for the codes. Totals: 142 unit tests, 114 integration tests.

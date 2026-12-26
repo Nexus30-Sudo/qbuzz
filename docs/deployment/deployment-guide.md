@@ -8,7 +8,7 @@
 
 ```bash
 pnpm install
-cp .env.example .env                     # then set CSRF_SECRET and SEED_DEFAULT_PASSWORD
+cp .env.example .env                     # then set CSRF_SECRET, VOUCHER_CODE_SECRET, SEED_DEFAULT_PASSWORD
 docker compose up -d                     # PostgreSQL on 127.0.0.1:5432 (local-only password)
 set -a; source .env; set +a              # load variables into your shell
 pnpm build                               # compiles shared packages (needed by scripts)
@@ -48,8 +48,9 @@ environments (plan §13).
 
 All configuration is environment variables (see `.env.example`). The API validates them at start-up and refuses insecure
 production settings: `COOKIE_SECURE` must be true, `APP_ORIGINS` must be set, local default DB passwords are rejected,
-and `CSRF_SECRET` must be ≥ 32 characters. Store secrets in the hosting provider's secret manager; rotate on staff changes
-and incidents. `TRUST_PROXY` must match the real proxy chain so client IPs (rate limits, audit) are correct.
+and `CSRF_SECRET` and `VOUCHER_CODE_SECRET` must be ≥ 32 characters and different. Store secrets in the hosting provider's
+secret manager; rotate on staff changes and incidents. To rotate `VOUCHER_CODE_SECRET`, move the old value to
+`VOUCHER_CODE_SECRET_PREVIOUS` and keep it there for 30 days, so vouchers already won stay visible and redeemable. `TRUST_PROXY` must match the real proxy chain so client IPs (rate limits, audit) are correct.
 
 ## 4. Build artefacts (to finalise with the hosting decision — QB-020)
 

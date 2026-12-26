@@ -70,8 +70,8 @@ started: asset uploads.
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
 | QB-111 | Reward engine (M07) | P0 | Prize pools, inventory, budget ledger; conditional UPDATE/row locks; 100 parallel completions on the last unit issue exactly one; reservations expire and release stock |
-| QB-112 | Vouchers and claim | P0 | High-entropy opaque voucher tokens; claim into verified wallet where required |
-| QB-113 | Staff redemption (M08) | P0 | Validate shows minimal preview at authorised branches only; redeem atomic with idempotency; replay → "already redeemed"; cashier cannot change value; void requires approval and is audited; reconciliation export |
+| QB-112 | Vouchers and claim | P0 | High-entropy opaque voucher tokens; claim into verified wallet where required. *Server side done (PR #4, ADR 0015); claim waits for OTP* |
+| QB-113 | Staff redemption (M08) | P0 | Validate shows minimal preview at authorised branches only; redeem atomic with idempotency; replay → "already redeemed"; cashier cannot change value; void requires approval and is audited; reconciliation export. *Validate, redeem and approved voids done server side (PR #4); screens mocked up; export and revoke next* |
 | QB-114 | G02 Scratch & Win and G04 Mystery Box | P1 | Same engine, no new reward code; plan's distinctive tests pass |
 
 ### EP06 Feedback and forms

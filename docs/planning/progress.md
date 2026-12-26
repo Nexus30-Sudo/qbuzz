@@ -2,6 +2,23 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-26 — Sprint 2, part 1: vouchers and staff redemption (server) and screen mockups
+
+**Summary:** The owner asked engineering to choose the next step, so Sprint 2 started with the plan's "harden
+transaction and staff redemption". Every win now issues a voucher with a hard-to-guess code; staff at a branch check
+it and redeem it exactly once; a mistaken redemption can be undone with a manager's approval, which gives the voucher
+back. All screens for this were mocked up on a new design canvas for the owner to approve; none is built yet.
+Campaigns stay in demo mode (demo vouchers, D-027). Branch `feat/QB-112-vouchers-and-redemption`, PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 36/36 tasks; 142 unit tests (ui 77, contracts 29, auth 10, game-sdk 9, games 9, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 114 pass: api 90 (17 new), db 19 (2 new), worker 5 |
+| `pnpm openapi:check` | up to date |
+| Migration 0006 on the existing local database | applied over Sprint 1 data |
+| Live API smoke test (local build) | a spin on a demo campaign issued a voucher ending at local midnight 30 days on; the staff app checked it ("valid"), redeemed it, and a second attempt got 409 `already_redeemed` |
+| Screen mockups | 9 phone screens on the canvas "QBUZZ vouchers and counter screens", looked at in the canvas viewer: no overlaps or cut-off text |
+
 ## 2026-12-26 — Shine level: Glossy, Soft or Flat
 
 **Summary:** The owner kept the label outline and asked for the shine to be the merchant's choice. After a canvas mockup

@@ -5,6 +5,24 @@ versions follow [SemVer](https://semver.org/) once releases start.
 
 ## [Unreleased]
 
+### Added — Sprint 2, part 1: vouchers and staff redemption (2026-12-26)
+
+- Every win issues a voucher in the same transaction as the outcome: a 12-character code (`ABCD-EFGH-JKMN`) derived
+  from a server key, of which only a keyed hash is stored; valid until midnight at the branch 30 days after the win.
+  The spin result carries it and the play page lists the phone's vouchers on later visits (ADR 0015, migration 0006).
+- Staff routes under the branch: check a voucher (minimal preview), redeem it exactly once (Idempotency-Key; 409
+  `already_redeemed`, 410 `voucher_expired`, 409 `location_archived`), list a branch's redemptions, ask to undo a
+  redemption, and approve or reject undo requests (If-Match). An approved undo gives the voucher back. All audited, with
+  outbox events.
+- Database guarantees: one voucher per win, one live redemption per voucher, one open and one approved undo request
+  per redemption; the runtime role can update only state columns and can delete none of these records.
+- New settings: `VOUCHER_CODE_SECRET` (required) and `VOUCHER_CODE_SECRET_PREVIOUS` (key rotation).
+- Design canvas with the customer voucher and counter screens, waiting for owner approval before they are built.
+
+### Changed
+
+- Demo campaigns now issue demo vouchers that staff can practise redeeming, labelled "practice only" (D-027).
+
 ### Added — Wheel styles (2026-12-26)
 
 - Six Spin & Win wheel styles approved in the design review: Royal Gold, Neon Carnival, Festive Marigold, Cosmic
