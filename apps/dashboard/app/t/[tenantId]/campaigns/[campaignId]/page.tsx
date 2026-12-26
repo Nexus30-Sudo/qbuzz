@@ -20,6 +20,7 @@ import {
 import { ApiError } from '@qbuzz/ui/api';
 import { useResource, useSession } from '@qbuzz/ui/session';
 import {
+  SHINE_INFO,
   sliceSwatch,
   SpinWheel,
   stageThemeFor,
@@ -403,6 +404,7 @@ export default function CampaignPage() {
                   {...(data.appearance.brand === undefined
                     ? {}
                     : { brandColors: data.appearance.brand })}
+                  shine={data.appearance.shine ?? 'glossy'}
                   label="Campaign wheel"
                   rotation={0}
                   spinning={false}
@@ -411,7 +413,10 @@ export default function CampaignPage() {
                 />
               </div>
               <div>
-                <p className="font-semibold text-ink">{STYLE_INFO[data.appearance.style].name}</p>
+                <p className="font-semibold text-ink">
+                  {STYLE_INFO[data.appearance.style].name} ·{' '}
+                  {SHINE_INFO[data.appearance.shine ?? 'glossy'].name}
+                </p>
                 <p className="text-sm text-ink-muted">{describeEffects(data.appearance.effects)}</p>
               </div>
               {can('campaign.edit') && data.status !== 'ended' ? (

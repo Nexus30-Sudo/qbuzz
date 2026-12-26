@@ -17,6 +17,7 @@ import { PhonePreview } from '../../../../../../components/phone-preview';
 import {
   BrandColorFields,
   CelebrationChoices,
+  ShineChoices,
   WheelStyleChoices,
   withStyle,
 } from '../../../../../../components/wheel-style-picker';
@@ -34,6 +35,7 @@ function sameBrand(a: BrandColors | undefined, b: BrandColors | undefined): bool
 function sameAppearance(a: CampaignAppearance, b: CampaignAppearance): boolean {
   return (
     a.style === b.style &&
+    (a.shine ?? 'glossy') === (b.shine ?? 'glossy') &&
     EFFECT_KEYS.every((key) => a.effects[key] === b.effects[key]) &&
     sameBrand(a.brand, b.brand)
   );
@@ -151,6 +153,7 @@ export default function WheelStylePage() {
             onChange={(style) => choose(withStyle(chosen, style))}
             slices={data.spinWin.slices}
             brand={chosen.brand}
+            shine={chosen.shine ?? 'glossy'}
             disabled={locked}
           />
         </div>
@@ -166,6 +169,21 @@ export default function WheelStylePage() {
               />
             </Card>
           ) : null}
+          <Card className="p-5">
+            <h2 className="text-[17px] font-extrabold text-ink">Shine</h2>
+            <p className="mt-1 mb-3.5 text-sm leading-normal text-ink-muted">
+              How shiny the wheel looks. Words stay easy to read at every level: a thin outline
+              appears only where the shine needs it.
+            </p>
+            <ShineChoices
+              value={chosen.shine ?? 'glossy'}
+              onChange={(shine) => choose({ ...chosen, shine })}
+              style={chosen.style}
+              brand={chosen.brand}
+              slices={data.spinWin.slices}
+              disabled={locked}
+            />
+          </Card>
           <Card className="p-5">
             <h2 className="text-[17px] font-extrabold text-ink">Celebration</h2>
             <p className="mt-1 mb-3.5 text-sm leading-normal text-ink-muted">

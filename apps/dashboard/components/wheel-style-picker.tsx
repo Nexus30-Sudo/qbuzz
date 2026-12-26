@@ -5,14 +5,17 @@ import {
   type BrandColors,
   type CampaignAppearance,
   type CelebrationEffects,
+  type WheelShine,
   type WheelStyle,
 } from '@qbuzz/contracts';
 import { cn } from '@qbuzz/ui';
 import {
   brandStyle,
+  SHINE_INFO,
   SpinWheel,
   stageThemeFor,
   STYLE_INFO,
+  WHEEL_SHINE_ORDER,
   WHEEL_STYLE_ORDER,
   type BrandColorKey,
   type WheelSlice,
@@ -25,6 +28,7 @@ export function WheelStyleChoices({
   onChange,
   slices,
   brand,
+  shine = 'glossy',
   disabled = false,
 }: {
   value: WheelStyle;
@@ -32,6 +36,8 @@ export function WheelStyleChoices({
   slices: readonly WheelSlice[];
   /** The business's colours, shown on the brand card (defaults until it picks its own). */
   brand?: BrandColors | undefined;
+  /** The chosen shine, so every card shows it. */
+  shine?: WheelShine;
   disabled?: boolean;
 }) {
   const colors = brand ?? DEFAULT_BRAND_COLORS;
@@ -75,6 +81,7 @@ export function WheelStyleChoices({
                   className="w-[204px]"
                   wheelStyle={style}
                   brandColors={colors}
+                  shine={shine}
                   slices={slices}
                   rotation={0}
                   spinning={false}
@@ -206,6 +213,77 @@ export function BrandColorFields({
         {adjusted.length === 0
           ? 'All three colours keep labels easy to read.'
           : `We use a slightly darker shade of your ${joinWords(adjusted.map((key) => COLOR_NAMES[key]))} so text on it stays easy to read.`}
+      </p>
+    </div>
+  );
+}
+
+/** Glossy, Soft or Flat, each with a small preview of the chosen style at that shine. */
+export function ShineChoices({
+  value,
+  onChange,
+  style,
+  brand,
+  slices,
+  disabled = false,
+}: {
+  value: WheelShine;
+  onChange: (shine: WheelShine) => void;
+  style: WheelStyle;
+  brand?: BrandColors | undefined;
+  slices: readonly WheelSlice[];
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const colors = brand ?? DEFAULT_BRAND_COLORS;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <fieldset className="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0" disabled={disabled}>
+        <legend className="sr-only">Shine</legend>
+        {WHEEL_SHINE_ORDER.map((shine) => {
+          const selected = shine === value;
+          return (
+            <label
+              key={shine}
+              className={cn(
+                'relative flex min-w-0 flex-col items-center gap-1.5 rounded-[14px] border-2 px-1 pt-2 pb-2.5 text-sm font-bold text-ink has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand',
+                selected ? 'border-brand bg-brand-soft' : 'border-line bg-surface',
+                disabled ? 'cursor-default' : 'cursor-pointer',
+              )}
+            >
+              <input
+                type="radio"
+                name={`${id}-shine`}
+                value={shine}
+                checked={selected}
+                onChange={() => onChange(shine)}
+                className="sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className="flex size-[76px] items-center justify-center rounded-xl"
+                style={{ background: stageThemeFor(style, colors).background }}
+              >
+                <SpinWheel
+                  className="w-[68px]"
+                  wheelStyle={style}
+                  brandColors={colors}
+                  shine={shine}
+                  slices={slices}
+                  rotation={0}
+                  spinning={false}
+                  durationMs={0}
+                  label={`${SHINE_INFO[shine].name} preview`}
+                />
+              </span>
+              {SHINE_INFO[shine].name}
+            </label>
+          );
+        })}
+      </fieldset>
+      <p className="text-[13px] leading-normal font-semibold text-ink-muted">
+        {SHINE_INFO[value].name}: {SHINE_INFO[value].hint.charAt(0).toLowerCase()}
+        {SHINE_INFO[value].hint.slice(1)}
       </p>
     </div>
   );

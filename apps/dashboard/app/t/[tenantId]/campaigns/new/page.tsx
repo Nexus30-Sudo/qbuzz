@@ -24,6 +24,7 @@ import { PhonePreview } from '../../../../../components/phone-preview';
 import {
   BrandColorFields,
   CelebrationChoices,
+  ShineChoices,
   WheelStyleChoices,
   withStyle,
 } from '../../../../../components/wheel-style-picker';
@@ -54,6 +55,7 @@ export default function NewCampaignPage() {
   const [appearance, setAppearance] = useState<CampaignAppearance>(() => ({
     style: DEFAULT_APPEARANCE.style,
     effects: { ...DEFAULT_APPEARANCE.effects },
+    shine: 'glossy',
   }));
   // One key per attempt: a double-click or retry cannot create two campaigns.
   const [idempotencyKey, setIdempotencyKey] = useState(() => api.newIdempotencyKey());
@@ -285,6 +287,7 @@ export default function NewCampaignPage() {
                 onChange={(style) => setAppearance((current) => withStyle(current, style))}
                 slices={wheelSlices}
                 brand={appearance.brand}
+                shine={appearance.shine ?? 'glossy'}
               />
               {appearance.style === 'brand' && appearance.brand !== undefined ? (
                 <div className="border-t border-line pt-5">
@@ -295,6 +298,22 @@ export default function NewCampaignPage() {
                   />
                 </div>
               ) : null}
+              <div className="border-t border-line pt-5">
+                <h3 className="text-base font-bold text-ink">Shine</h3>
+                <p className="mt-1 mb-3 text-sm text-ink-muted">
+                  How shiny the wheel looks. Words stay easy to read at every level: a thin outline
+                  appears only where the shine needs it.
+                </p>
+                <div className="max-w-sm">
+                  <ShineChoices
+                    value={appearance.shine ?? 'glossy'}
+                    onChange={(shine) => setAppearance((current) => ({ ...current, shine }))}
+                    style={appearance.style}
+                    brand={appearance.brand}
+                    slices={wheelSlices}
+                  />
+                </div>
+              </div>
               <div className="border-t border-line pt-5">
                 <h3 className="text-base font-bold text-ink">Celebration</h3>
                 <p className="mt-1 mb-3 text-sm text-ink-muted">
@@ -326,6 +345,7 @@ export default function NewCampaignPage() {
                 <SpinWheel
                   wheelStyle={appearance.style}
                   {...(appearance.brand === undefined ? {} : { brandColors: appearance.brand })}
+                  shine={appearance.shine ?? 'glossy'}
                   label="Wheel preview"
                   rotation={0}
                   spinning={false}
