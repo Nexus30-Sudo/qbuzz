@@ -51,3 +51,22 @@ while Phase 0 is reviewed).
 
 **Tests added:** 19 API integration tests, 7 UI tests (property-tested wheel geometry), contract guard for natural
 idempotency. Totals: 87 unit tests, 90 integration tests.
+
+## Wheel styles — QB-101 in part (started 26 Dec 2026; in review as PR #3)
+
+The owner approved six wheel styles in the design canvas and asked for them to be built (D-021). Branch
+`feat/QB-101-wheel-styles`, stacked on PR #2.
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Store style and effects per campaign | done | Own `appearance` column and PUT route with If-Match, audited, 409 once ended (ADR 0014) |
+| Six themed wheels and celebration | done | Royal Gold, Neon Carnival, Festive Marigold, Cosmic Aurora, Midnight Luxe, QBUZZ Classic; chasing lights, confetti, sound, vibration; calm version for reduced motion |
+| Customer page in the campaign's style | done | Themed background, title, Spin button, result card, chances sheet, mute button |
+| Dashboard: choose a style | done | In the campaign builder and on a Wheel style page; "Preview on a phone" with a practice spin |
+| Brand colours style | waiting for owner | Designed in the canvas; built only after approval (D-023) |
+| Asset uploads (rest of QB-101) | not started | |
+
+**Tests added:** 3 API integration tests (default and chosen style; restyle a live campaign; 422, 412 and 409), 26 in
+the UI package (readable labels and buttons in every style, wheel geometry for both pointer positions, the customer
+stage, confetti, the wheel reporting its stop exactly once, the PUT client). Totals: 113 unit tests, 93 integration
+tests.

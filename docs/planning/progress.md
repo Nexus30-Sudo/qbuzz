@@ -2,6 +2,28 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-26 — Wheel styles: six themed Spin & Win wheels
+
+**Summary:** Businesses choose one of six approved styles for their wheel, plus chasing lights, confetti, sound and
+vibration. Customers see the whole page in that style, and the dashboard previews it on a phone. The look can change
+until the campaign ends; odds and prizes cannot change through it (ADR 0014). Branch `feat/QB-101-wheel-styles`,
+stacked on PR #2.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 36/36 tasks; 113 unit tests (ui 61, contracts 22, auth 10, game-sdk 9, games 9, telemetry 2) |
+| Integration tests (real PostgreSQL) | 93 pass: api 71 (3 new for the style), db 17, worker 5 |
+| `pnpm openapi:check` | up to date |
+| Browser journey (headless Chrome, production builds) | builder with style cards → phone preview spin → publish → phone scan in Royal Gold → spin → result → reload → chances sheet → each of the other five styles saved and shown on a fresh phone → reduced motion (result in about 0.1 s) → paused → ended (style read-only). The wheel stopped on the server's slice for Royal Gold's side pointer and for Cosmic. Screenshots in `docs/design/wheel-styles/` |
+| Keyboard | arrow keys move between style cards; the focused card shows a 3 px outline |
+
+Found and fixed during the journey: on the customer page the wheel had zero size because CSS container height units
+resolve to 0 in a page that grows with its content; it is now sized by measuring its area. Also fixed: the wheel could
+report its stop twice under reduced motion, and a backgrounded tab could miss the stop (now a timer backs it up).
+
+**Not done / not verified:** the brand-colours style (waiting for owner approval), asset uploads, sound and vibration on
+real phones (checked in code and in headless Chrome only), Playwright in CI.
+
 ## 2026-12-26 — Sprint 1: demo Spin & Win campaign, end to end
 
 **Summary:** A business builds a Spin & Win wheel, publishes it and prints a QR code; a customer scans it, spins once a

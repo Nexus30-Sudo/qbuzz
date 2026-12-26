@@ -15,11 +15,15 @@ Sprint 1 is stacked on top (PR #2, branch `feat/QB-104-spin-win-demo-campaign`):
 builder, QR codes, and public play where the server decides one outcome per device per day against simulated prize
 stock. Demo only: nothing is redeemable yet. Status per story: `docs/planning/current-sprint.md`; design: ADR 0013.
 
+Wheel styles are stacked on Sprint 1 (PR #3, branch `feat/QB-101-wheel-styles`): six approved styles with celebration
+effects, a Wheel style page, a phone preview and a themed customer page (ADR 0014). The brand-colours style is designed
+in the canvas but waits for the owner's approval before it is built.
+
 ## Where things are
 
 - Rules for agents: `AGENTS.md`. Baseline spec: `docs/product/master-development-plan.md`.
 - What to build next: `docs/planning/current-sprint.md`, `docs/planning/development-backlog.md` (Phase 1 stories with acceptance criteria).
-- Why it is built this way: `docs/architecture/decisions/` (ADR-0001…0012), `docs/planning/decision-log.md`.
+- Why it is built this way: `docs/architecture/decisions/` (ADR-0001…0014), `docs/planning/decision-log.md`.
 - Risks and open questions: `docs/planning/raid-log.md`, `docs/product/gap-analysis.md`.
 
 ## How to run
@@ -42,6 +46,8 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 | Background work | Register an idempotent handler in `apps/worker/src/handlers.ts` |
 | New game | `packages/games/src/<type>/definition.ts` implementing `GameDefinition`; register in `createGameRegistry()` |
 | UI | `@qbuzz/ui` components; `useSession()`/`useResource()`; `api` client from `lib/api.ts` |
+| Customer game screen | `PlayStage` and `SpinWheel` from `@qbuzz/ui/spin-wheel`; styles in `themes.ts` (add a style = theme entry + check-constraint migration + design review) |
+| New UI | Mock it up in the design canvas and get the owner's approval before building (D-021) |
 | Tests | `startHarness()` + `seedWorld()` in `apps/api/test/helpers/harness.ts`; `createTestDatabase()` for DB tests |
 
 ## Blockers and decisions waiting on the owner
@@ -69,10 +75,12 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - The daily play limit is per device cookie, so clearing cookies gets another spin (R-14); OTP-verified customers fix it.
 - No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
 - Staff redemption and agency portal are shells — staff features are Phase 1, agency is Phase 4.
+- Wheel sound and vibration were checked in code and headless Chrome, not yet on real phones.
 
 ## Next tasks (in order)
 
-1. Owner reviews PR #1 (Phase 0 gate) and PR #2 (Sprint 1); fix anything the reviews find.
-2. Merge PR #1, then PR #2 (GitHub retargets PR #2 to `main` when PR #1's branch is merged and deleted).
-3. Sprint 2: real rewards and staff redemption (QB-111 budget ledger and reservations, QB-112 vouchers, QB-113 staff
+1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1) and PR #3 (wheel styles); fix anything the reviews find.
+2. Merge PR #1, then PR #2, then PR #3 (GitHub retargets each to the branch below once that one is merged and deleted).
+3. If the owner approves the brand-colours design, add it as a seventh style (D-023).
+4. Sprint 2: real rewards and staff redemption (QB-111 budget ledger and reservations, QB-112 vouchers, QB-113 staff
    validate/redeem), then MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.
