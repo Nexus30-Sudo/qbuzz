@@ -1,11 +1,11 @@
 'use client';
 
-import type { BrandColors, WheelStyle } from '@qbuzz/contracts';
+import type { BrandColors, WheelShine, WheelStyle } from '@qbuzz/contracts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../cn';
 import { contrastRatio, luminance, mixHex, readableOn } from './color';
 import { circlePath, pointAt, wedgePath } from './geometry';
-import { wheelThemeFor, type BulbKind, type WheelTheme } from './themes';
+import { wheelThemeFor, withShine, type BulbKind, type WheelTheme } from './themes';
 
 export interface WheelSlice {
   id: string;
@@ -17,6 +17,8 @@ export interface SpinWheelProps {
   wheelStyle?: WheelStyle;
   /** The business's colours, for the brand style. */
   brandColors?: BrandColors;
+  /** How shiny the wheel looks (default glossy, as designed). */
+  shine?: WheelShine;
   slices: readonly WheelSlice[];
   /** Current rotation in degrees (clockwise). Change it, with spinning, to spin. */
   rotation: number;
@@ -110,12 +112,12 @@ export function sliceLabelColor(theme: WheelTheme, k: number): string {
 const WIN_HIGHLIGHT = 0.34;
 
 /**
- * A thin outline for a light label, in a deep shade of its slice, when the wheel's shine and the
- * winner's highlight could wash its background out below 4.5:1. Measured against the outline, the
- * label then stays readable anywhere on the wheel. Dark labels only gain contrast as the
- * background lightens, so they never need one.
+ * A thin outline for a light label, in a deep shade of its slice, when the wheel's shine (and, on
+ * the winning slice, its highlight) could wash the background out below 4.5:1. Measured against
+ * the outline, the label then stays readable anywhere on the wheel. Dark labels only gain contrast
+ * as the background lightens, so they never need one. With no shine, only a winning label can.
  */
-export function labelOutline(theme: WheelTheme, k: number): string | undefined {
+export function labelOutline(theme: WheelTheme, k: number, winning = false): string | undefined {
   const label = sliceLabelColor(theme, k);
   if (luminance(label) < 0.4) return undefined;
   const palette = slicePalette(theme);
@@ -123,7 +125,8 @@ export function labelOutline(theme: WheelTheme, k: number): string | undefined {
   let background = mixHex(light, dark, 0.59);
   if (theme.sliceOpacity !== undefined)
     background = mixHex(background, theme.rim[1], 1 - theme.sliceOpacity);
-  const washed = mixHex(background, '#ffffff', 1 - (1 - WIN_HIGHLIGHT) * (1 - theme.gloss));
+  const highlight = winning ? WIN_HIGHLIGHT : 0;
+  const washed = mixHex(background, '#ffffff', 1 - (1 - highlight) * (1 - theme.gloss));
   if (contrastRatio(label, washed) >= 4.5) return undefined;
   let outline = dark;
   for (
@@ -218,6 +221,7 @@ function pointerParts(theme: WheelTheme, fill: string): Part[] {
 export function SpinWheel({
   wheelStyle = 'classic',
   brandColors,
+  shine = 'glossy',
   slices,
   rotation,
   spinning,
@@ -231,7 +235,7 @@ export function SpinWheel({
   label,
   className,
 }: SpinWheelProps) {
-  const theme = wheelThemeFor(wheelStyle, brandColors);
+  const theme = withShine(wheelThemeFor(wheelStyle, brandColors), shine);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [phase, setPhase] = useState(0);
   const [tilt, setTilt] = useState(0);
@@ -442,7 +446,7 @@ export function SpinWheel({
               const middle = (index + 0.5) * angle;
               const [x, y] = pointAt(middle, 114);
               const colorIndex = sliceColorIndex(theme, index, count);
-              const outline = labelOutline(theme, colorIndex);
+              const outline = labelOutline(theme, colorIndex, showWin && index === winIndex);
               return (
                 <text
                   key={slice.id}

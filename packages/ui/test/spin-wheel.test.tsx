@@ -4,9 +4,12 @@ import axe from 'axe-core';
 import * as fc from 'fast-check';
 import { DEFAULT_BRAND_COLORS } from '@qbuzz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { luminance } from '../src/spin-wheel/color';
 import {
   brandStyle,
   labelOutline,
+  WHEEL_SHINE_ORDER,
+  withShine,
   PREVIEW_BRAND_COLORS,
   sliceColorIndex,
   wheelThemeFor,
@@ -224,22 +227,67 @@ describe('odd slice counts', () => {
 
 describe('labels under the shine', () => {
   it.each(WHEEL_STYLE_ORDER)(
-    '%s: light labels stay at 4.5:1 at full shine (outline where needed)',
+    '%s: light labels stay at 4.5:1 at every shine level, on the winning slice too',
     (style) => {
-      const theme = wheelThemeFor(style);
-      const colors = theme.slices.length + (theme.closingSlice === undefined ? 0 : 1);
-      for (let k = 0; k < colors; k += 1) {
-        const label = sliceLabelColor(theme, k);
-        const outline = labelOutline(theme, k);
-        if (outline !== undefined) {
-          expect(
-            contrastRatio(label, mixHex(outline, '#ffffff', theme.gloss)),
-            `${style} ${k}`,
-          ).toBeGreaterThanOrEqual(4.5);
-        }
+      for (const shine of WHEEL_SHINE_ORDER) {
+        const theme = withShine(wheelThemeFor(style), shine);
+        const palette = [...theme.slices, ...(theme.closingSlice ? [theme.closingSlice] : [])];
+        palette.forEach(([light, dark], k) => {
+          const label = sliceLabelColor(theme, k);
+          if (luminance(label) < 0.4) return;
+          for (const winning of [false, true]) {
+            const outline = labelOutline(theme, k, winning);
+            const where = `${style}, ${shine}, colour ${k}${winning ? ', winning' : ''}`;
+            if (outline !== undefined) {
+              expect(
+                contrastRatio(label, mixHex(outline, '#ffffff', theme.gloss)),
+                where,
+              ).toBeGreaterThanOrEqual(4.5);
+            } else {
+              let background = mixHex(light, dark, 0.59);
+              if (theme.sliceOpacity !== undefined)
+                background = mixHex(background, theme.rim[1], 1 - theme.sliceOpacity);
+              const wash = 1 - (1 - (winning ? 0.34 : 0)) * (1 - theme.gloss);
+              expect(
+                contrastRatio(label, mixHex(background, '#ffffff', wash)),
+                where,
+              ).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+        });
       }
     },
   );
+
+  it('draws the shine at the chosen level, with no outlines on a flat wheel until a slice wins', () => {
+    const wheel = (shine: 'glossy' | 'soft' | 'flat', winIndex = -1) =>
+      render(
+        <SpinWheel
+          wheelStyle="neon"
+          shine={shine}
+          slices={slices}
+          rotation={0}
+          spinning={false}
+          durationMs={4000}
+          winIndex={winIndex}
+          label="Wheel"
+        />,
+      ).container;
+    const glossStop = (container: HTMLElement) =>
+      container.querySelector('radialGradient[id$="gloss"] stop')?.getAttribute('stop-opacity');
+    const outlined = (container: HTMLElement) =>
+      [...container.querySelectorAll('text')].filter((text) => text.hasAttribute('stroke'));
+    const gloss = wheelThemeFor('neon').gloss;
+    const glossy = wheel('glossy');
+    expect(Number(glossStop(glossy))).toBeCloseTo(gloss);
+    expect(outlined(glossy).length).toBeGreaterThan(0);
+    expect(Number(glossStop(wheel('soft')))).toBeCloseTo(gloss / 2);
+    const flat = wheel('flat');
+    expect(Number(glossStop(flat))).toBe(0);
+    expect(outlined(flat)).toHaveLength(0);
+    const flatWin = wheel('flat', 1);
+    expect(outlined(flatWin).map((text) => text.textContent)).not.toContain('Free coffee');
+  });
 });
 
 describe('brand colours', () => {
@@ -259,11 +307,13 @@ describe('brand colours', () => {
           const reading =
             text === '#ffffff' ? mixHex(light, dark, 0.23) : mixHex(light, dark, 0.95);
           expect(contrastRatio(text, reading)).toBeGreaterThanOrEqual(4.5);
-          const outline = labelOutline(wheel, k);
-          if (outline !== undefined)
-            expect(
-              contrastRatio(text, mixHex(outline, '#ffffff', wheel.gloss)),
-            ).toBeGreaterThanOrEqual(4.5);
+          for (const winning of [false, true]) {
+            const outline = labelOutline(wheel, k, winning);
+            if (outline !== undefined)
+              expect(
+                contrastRatio(text, mixHex(outline, '#ffffff', wheel.gloss)),
+              ).toBeGreaterThanOrEqual(4.5);
+          }
         });
         const [hubLight, hubDark] = wheel.hub;
         const hubReading =

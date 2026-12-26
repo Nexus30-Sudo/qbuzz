@@ -4,7 +4,7 @@
  * tokens drive <SpinWheel>; stage tokens drive the customer page around it. A few slice colours are
  * a shade darker than the canvas so white labels reach 4.5:1 contrast.
  */
-import type { BrandColors, WheelStyle } from '@qbuzz/contracts';
+import type { BrandColors, WheelShine, WheelStyle } from '@qbuzz/contracts';
 import { contrastRatio, luminance, mixHex, readableOn } from './color';
 
 export type BulbKind = 'bulb' | 'stud' | 'marigold' | 'star' | 'diamond';
@@ -710,4 +710,23 @@ export function wheelThemeFor(style: WheelStyle, brand?: BrandColors): WheelThem
 /** The page tokens for a style; the brand style uses the business's colours. */
 export function stageThemeFor(style: WheelStyle, brand?: BrandColors): StageTheme {
   return style === 'brand' ? brandStyle(brand ?? PREVIEW_BRAND_COLORS).stage : STAGE_THEMES[style];
+}
+
+/** The shine levels a business can pick, in the order the dashboard shows them. */
+export const WHEEL_SHINE_ORDER: readonly WheelShine[] = ['glossy', 'soft', 'flat'];
+
+export const SHINE_INFO: Record<WheelShine, { name: string; hint: string }> = {
+  glossy: {
+    name: 'Glossy',
+    hint: 'Shiny, like a real prize wheel. Light words get a thin outline.',
+  },
+  soft: { name: 'Soft', hint: 'A gentle shine. Outlines only where words still need them.' },
+  flat: { name: 'Flat', hint: 'No shine and no outlines. Clean and simple.' },
+};
+
+const SHINE_LEVEL: Record<WheelShine, number> = { glossy: 1, soft: 0.5, flat: 0 };
+
+/** The wheel tokens at the business's shine level: glossy as designed, soft at half, flat with none. */
+export function withShine(theme: WheelTheme, shine: WheelShine = 'glossy'): WheelTheme {
+  return shine === 'glossy' ? theme : { ...theme, gloss: theme.gloss * SHINE_LEVEL[shine] };
 }

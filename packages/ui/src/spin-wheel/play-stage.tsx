@@ -101,7 +101,7 @@ export function PlayStage({
   children,
   frame = 'page',
 }: PlayStageProps) {
-  const { style, effects, brand } = appearance;
+  const { style, effects, brand, shine } = appearance;
   const stage = stageThemeFor(style, brand);
   const wheel = wheelThemeFor(style, brand);
   const sheetTitle = useId();
@@ -338,6 +338,7 @@ export function PlayStage({
               className="size-full"
               wheelStyle={style}
               {...(brand === undefined ? {} : { brandColors: brand })}
+              {...(shine === undefined ? {} : { shine })}
               slices={slices}
               rotation={rotation}
               spinning={phase === 'spinning'}
