@@ -19,11 +19,18 @@ import {
 } from '@qbuzz/ui';
 import { ApiError } from '@qbuzz/ui/api';
 import { useResource, useSession } from '@qbuzz/ui/session';
-import { SpinWheel } from '@qbuzz/ui/spin-wheel';
+import {
+  sliceSwatch,
+  SpinWheel,
+  STAGE_THEMES,
+  STYLE_INFO,
+  WHEEL_THEMES,
+} from '@qbuzz/ui/spin-wheel';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
+import { describeEffects } from '../../../../../components/wheel-style-picker';
 import {
   customerUrl,
   formatPercent,
@@ -269,7 +276,7 @@ export default function CampaignPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {data.spinWin.slices.map((slice) => {
+                  {data.spinWin.slices.map((slice, index) => {
                     const prize = slice.prizeId === null ? undefined : prizeById.get(slice.prizeId);
                     return (
                       <tr key={slice.id}>
@@ -278,7 +285,12 @@ export default function CampaignPage() {
                             <span
                               aria-hidden="true"
                               className="size-3 rounded-full"
-                              style={{ backgroundColor: slice.color }}
+                              style={{
+                                backgroundColor: sliceSwatch(
+                                  WHEEL_THEMES[data.appearance.style],
+                                  index,
+                                ),
+                              }}
                             />
                             {slice.label}
                             {slice.id === data.spinWin.fallbackSliceId ? (
@@ -376,15 +388,33 @@ export default function CampaignPage() {
             </dl>
           </Card>
           <Card>
-            <CardHeader title="Wheel" />
-            <div className="p-5">
-              <SpinWheel
-                label="Campaign wheel"
-                rotation={0}
-                spinning={false}
-                durationMs={data.spinWin.spinDurationMs}
-                slices={data.spinWin.slices}
-              />
+            <CardHeader title="Wheel style" />
+            <div className="flex flex-col gap-3 p-5">
+              <div
+                className="flex items-center justify-center rounded-xl p-4"
+                style={{ background: STAGE_THEMES[data.appearance.style].background }}
+              >
+                <SpinWheel
+                  wheelStyle={data.appearance.style}
+                  label="Campaign wheel"
+                  rotation={0}
+                  spinning={false}
+                  durationMs={data.spinWin.spinDurationMs}
+                  slices={data.spinWin.slices}
+                />
+              </div>
+              <div>
+                <p className="font-semibold text-ink">{STYLE_INFO[data.appearance.style].name}</p>
+                <p className="text-sm text-ink-muted">{describeEffects(data.appearance.effects)}</p>
+              </div>
+              {can('campaign.edit') && data.status !== 'ended' ? (
+                <Link
+                  href={`/t/${tenantId}/campaigns/${campaignId}/style`}
+                  className="text-sm font-medium text-brand hover:underline"
+                >
+                  Change style
+                </Link>
+              ) : null}
             </div>
           </Card>
         </aside>

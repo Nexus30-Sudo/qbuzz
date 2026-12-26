@@ -33,6 +33,9 @@ export const PrizeInput = z
   .meta({ id: 'PrizeInput' });
 export type PrizeInput = z.infer<typeof PrizeInput>;
 
+/** How long the wheel spins when a campaign does not set it. */
+export const DEFAULT_SPIN_DURATION_MS = 4000;
+
 /** How the dashboard describes a wheel: prizes are written inline on their slices. */
 export const SpinWinSetup = z
   .object({
@@ -42,7 +45,7 @@ export const SpinWinSetup = z
       .max(12),
     /** Shown when the drawn prize has no stock left; must be a no-prize slice. */
     fallbackSliceId: SliceId,
-    spinDurationMs: z.int().min(1500).max(8000).default(4000),
+    spinDurationMs: z.int().min(1500).max(8000).default(DEFAULT_SPIN_DURATION_MS),
   })
   .meta({ id: 'SpinWinSetup' });
 export type SpinWinSetup = z.input<typeof SpinWinSetup>;
