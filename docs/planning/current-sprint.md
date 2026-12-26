@@ -98,4 +98,4 @@ redeem exactly once with replay; 8 simultaneous redeems → 1 success; any branc
 other apps refused; unknown and archived branches; unknown, malformed and expired codes; branch history by page; the
 runtime role cannot edit or delete records; undo asked, approved and voucher back; manager's own undo; rejected undo;
 approvals limited to the approver's branches, finance anywhere), 2 database guardrail tests, 4 contract tests and 6
-unit tests for the codes. Totals: 142 unit tests, 114 integration tests.
+unit tests for the codes. Totals: 142 unit tests, 115 integration tests.

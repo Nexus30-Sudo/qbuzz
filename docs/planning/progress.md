@@ -13,7 +13,8 @@ Campaigns stay in demo mode (demo vouchers, D-027). Branch `feat/QB-112-vouchers
 | Check | Result |
 | --- | --- |
 | `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 36/36 tasks; 142 unit tests (ui 77, contracts 29, auth 10, game-sdk 9, games 9, api 6, telemetry 2) |
-| Integration tests (real PostgreSQL) | 114 pass: api 90 (17 new), db 19 (2 new), worker 5 |
+| Integration tests (real PostgreSQL) | 115 pass: api 91 (17 new), db 19 (2 new), worker 5 |
+| GitHub Actions on PR #4 | all 3 jobs green; same counts as local |
 | `pnpm openapi:check` | up to date |
 | Migration 0006 on the existing local database | applied over Sprint 1 data |
 | Live API smoke test (local build) | a spin on a demo campaign issued a voucher ending at local midnight 30 days on; the staff app checked it ("valid"), redeemed it, and a second attempt got 409 `already_redeemed` |
