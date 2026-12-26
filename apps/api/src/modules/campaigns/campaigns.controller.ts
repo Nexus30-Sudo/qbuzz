@@ -82,6 +82,17 @@ export class CampaignsController {
     );
   }
 
+  @Route(routes.campaignsAppearance)
+  async setAppearance(
+    @Input('params') params: RouteParams<typeof routes.campaignsAppearance>,
+    @Input('body') body: RouteBody<typeof routes.campaignsAppearance>,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<RouteResponse<typeof routes.campaignsAppearance>> {
+    const version = requiredVersion(request);
+    return withEtag(response, await this.campaigns.setAppearance(params.campaignId, version, body));
+  }
+
   @Route(routes.qrCodesList)
   listQrCodes(
     @Input('params') params: RouteParams<typeof routes.qrCodesList>,

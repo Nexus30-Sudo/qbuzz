@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  CampaignAppearance,
+  DEFAULT_APPEARANCE,
   decodeCursor,
   encodeCursor,
   type Campaign,
@@ -43,6 +45,12 @@ const TRANSITIONS: Record<
 const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());
 const toDate = (value: string | null | undefined): Date | null =>
   value === null || value === undefined ? null : new Date(value);
+
+/** Stored appearance, or the default if an old row predates it (the column has a default too). */
+export function readAppearance(value: unknown): CampaignAppearance {
+  const parsed = CampaignAppearance.safeParse(value);
+  return parsed.success ? parsed.data : DEFAULT_APPEARANCE;
+}
 
 export function inLocationScope(principal: TenantState, locationId: string): boolean {
   return principal.allLocations || principal.locationIds.includes(locationId);
@@ -97,6 +105,7 @@ function toCampaign(
       stockTotal: prize.stockTotal,
       stockRemaining: prize.stockRemaining,
     })),
+    appearance: readAppearance(row.appearance),
     stats: { plays: stats?.plays ?? 0, wins: stats?.wins ?? 0 },
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -170,6 +179,7 @@ export class CampaignsService {
         gameType: 'spin-win',
         gameSchemaVersion: spinWin.schemaVersion,
         config: built.config,
+        appearance: input.appearance ?? DEFAULT_APPEARANCE,
         startsAt,
         endsAt,
       })
@@ -333,6 +343,44 @@ export class CampaignsService {
       aggregateType: 'campaign',
       aggregateId: campaignId,
       payload: { campaignId, status: rule.to },
+    });
+    return this.decorateOne(tx, tenantId, row);
+  }
+
+  /** The look can change until the campaign ends, even while live: odds, prizes and stock are untouched. */
+  async setAppearance(
+    campaignId: string,
+    expectedVersion: number,
+    appearance: CampaignAppearance,
+  ): Promise<CampaignBody> {
+    const tx = RequestContext.tx();
+    const principal = RequestContext.tenant();
+    const { tenantId } = principal;
+    const current = await this.findVisible(tx, principal, campaignId);
+    if (current.status === 'ended') {
+      throw problem.conflict(
+        'campaign_ended',
+        'This campaign has ended, so its style can no longer change.',
+      );
+    }
+    const [row] = await tx
+      .update(campaigns)
+      .set({ appearance, version: sql`${campaigns.version} + 1`, updatedAt: new Date() })
+      .where(
+        and(
+          eq(campaigns.tenantId, tenantId),
+          eq(campaigns.id, campaignId),
+          eq(campaigns.version, expectedVersion),
+        ),
+      )
+      .returning();
+    if (row === undefined) throw problem.preconditionFailed();
+    await this.audit.tenantEvent(tenantId, {
+      action: 'campaign.appearance_changed',
+      targetType: 'campaign',
+      targetId: campaignId,
+      locationId: row.locationId,
+      metadata: { style: appearance.style, effects: appearance.effects, version: row.version },
     });
     return this.decorateOne(tx, tenantId, row);
   }

@@ -22,6 +22,13 @@
       "when": 1798265518502,
       "tag": "0002_campaigns_and_play",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798270472886,
+      "tag": "0003_campaign_appearance",
+      "breakpoints": true
     }
   ]
 }

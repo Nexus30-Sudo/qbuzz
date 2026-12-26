@@ -1,0 +1,2 @@
+ALTER TABLE "campaigns" ADD COLUMN "appearance" jsonb DEFAULT '{"style":"classic","effects":{"lights":true,"confetti":true,"sound":true,"vibration":true}}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_appearance_style_check" CHECK (appearance->>'style' in ('royal', 'neon', 'festive', 'cosmic', 'luxe', 'classic'));

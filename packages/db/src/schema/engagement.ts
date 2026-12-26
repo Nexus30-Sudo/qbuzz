@@ -5,6 +5,7 @@
  * Sprint 1 runs demo campaigns only: prizes have simulated stock and no real reward is issued
  * (`demo_mode` is forced true by a check constraint until the reward engine exists, QB-111).
  */
+import { WHEEL_STYLES } from '@qbuzz/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -45,6 +46,12 @@ export const campaigns = pgTable(
     config: jsonb('config').notNull(),
     status: text('status', { enum: CAMPAIGN_STATUSES }).notNull().default('draft'),
     demoMode: boolean('demo_mode').notNull().default(true),
+    /** Wheel style and celebration effects; presentation only, never part of the game config. */
+    appearance: jsonb('appearance')
+      .notNull()
+      .default(
+        sql`'{"style":"classic","effects":{"lights":true,"confetti":true,"sound":true,"vibration":true}}'::jsonb`,
+      ),
     startsAt: tstz('starts_at'),
     endsAt: tstz('ends_at'),
     publishedAt: tstz('published_at'),
@@ -69,6 +76,10 @@ export const campaigns = pgTable(
     ),
     check('campaigns_version_check', sql.raw(`version >= 1`)),
     check('campaigns_demo_only_check', sql.raw(`demo_mode`)),
+    check(
+      'campaigns_appearance_style_check',
+      sql.raw(`appearance->>'style' in (${sqlList(WHEEL_STYLES)})`),
+    ),
   ],
 );
 

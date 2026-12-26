@@ -288,6 +288,78 @@ describe('building and publishing campaigns', () => {
   });
 });
 
+describe('wheel style', () => {
+  const ROYAL = {
+    style: 'royal',
+    effects: { lights: true, confetti: true, sound: false, vibration: true },
+  };
+
+  it('defaults to QBUZZ Classic with every effect on, or takes the chosen style', async () => {
+    const plain = (await create(owner)).body as CampaignBody & { appearance: unknown };
+    expect(plain.appearance).toEqual({
+      style: 'classic',
+      effects: { lights: true, confetti: true, sound: true, vibration: true },
+    });
+    const styled = await owner.post(
+      base,
+      {
+        name: 'Royal night',
+        locationId: world.tenantA.locationA1,
+        gameType: 'spin-win',
+        spinWin: cafeWheel(),
+        appearance: ROYAL,
+      },
+      { 'Idempotency-Key': idempotencyKey() },
+    );
+    expect(styled.status).toBe(201);
+    expect(styled.body.appearance).toEqual(ROYAL);
+  });
+
+  it('lets a marketer restyle a live campaign; customers see it and the change is audited', async () => {
+    const { campaign, qr } = await liveCampaign();
+    const changed = await marketer.put(
+      `${base}/${campaign.id}/appearance`,
+      {
+        style: 'festive',
+        effects: { lights: true, confetti: true, sound: true, vibration: false },
+      },
+      { 'If-Match': `"${campaign.version}"` },
+    );
+    expect(changed.status).toBe(200);
+    expect(changed.body.version).toBe(campaign.version + 1);
+    expect(changed.body.spinWin).toEqual(campaign.spinWin);
+    const view = await new Device(h.server).view(qr.code);
+    expect(view.body.appearance.style).toBe('festive');
+    expect(view.body.appearance.effects.vibration).toBe(false);
+    const audit = await withContext(h.db, { tenantId: world.tenantA.id, userId: null }, (tx) =>
+      tx
+        .select({ action: auditEvents.action })
+        .from(auditEvents)
+        .where(
+          and(eq(auditEvents.tenantId, world.tenantA.id), eq(auditEvents.targetId, campaign.id)),
+        ),
+    );
+    expect(audit.map((row) => row.action)).toContain('campaign.appearance_changed');
+  });
+
+  it('rejects unknown styles, stale versions and ended campaigns', async () => {
+    const campaign = (await create(owner)).body as CampaignBody;
+    const path = `${base}/${campaign.id}/appearance`;
+    const bad = await owner.put(
+      path,
+      { ...ROYAL, style: 'disco' },
+      { 'If-Match': `"${campaign.version}"` },
+    );
+    expect(bad.status).toBe(422);
+    expect((await owner.put(path, ROYAL, { 'If-Match': '"99"' })).status).toBe(412);
+    const published = (await transition(owner, campaign, 'publish')).body as CampaignBody;
+    const ended = (await transition(owner, published, 'end')).body as CampaignBody;
+    const late = await owner.put(path, ROYAL, { 'If-Match': `"${ended.version}"` });
+    expect(late.status).toBe(409);
+    expect(late.body.code).toBe('campaign_ended');
+  });
+});
+
 describe('playing from a QR code', () => {
   let live: Awaited<ReturnType<typeof liveCampaign>>;
 

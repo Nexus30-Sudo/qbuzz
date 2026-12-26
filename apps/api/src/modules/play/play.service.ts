@@ -25,6 +25,7 @@ import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { problem } from '../../common/problem.js';
 import { RequestContext } from '../../common/request-context.js';
+import { readAppearance } from '../campaigns/campaigns.service.js';
 import { readSpinWinConfig } from '../campaigns/spin-win-setup.js';
 
 type PlayViewBody = z.input<typeof PlayView>;
@@ -133,6 +134,7 @@ export class PlayService {
         demoMode: campaign.demoMode,
       },
       game: { type: 'spin-win', spinDurationMs: config.spinDurationMs, slices },
+      appearance: readAppearance(campaign.appearance),
       play,
     };
   }
