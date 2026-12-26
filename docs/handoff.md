@@ -50,6 +50,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 6. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04), retention periods (GAP-05),
    device matrix (GAP-07), session lifetimes (D-018), CI trigger policy (D-019).
 7. Legal review plan for promotional games and DPDP (DEP-06).
+8. Branch protection needs a paid GitHub plan for a private repo (R-11) — keep the convention or upgrade.
 
 ## Known limitations (honest list)
 
@@ -57,7 +58,8 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - Rate limiting is per process (TD-03); web CSP allows inline scripts (TD-02).
 - Invitation links are copied manually (no e-mail provider yet).
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
-- Branch protection depends on the GitHub plan (free private repos may not support it).
+- Branch protection is not available on GitHub Free for private repositories (needs Pro, Team or Enterprise — owner
+  decision, R-11). Main is protected by convention only.
 - Customer app, staff redemption and agency portal are shells — their features are Phase 1 (customer, staff) and Phase 4 (agency).
 
 ## Next tasks (in order)

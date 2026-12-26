@@ -30,14 +30,21 @@ does not exist yet (I-01); the owner has been asked to create it.
 | `next build` ×5 apps | pass |
 | API smoke run (built `dist/main.js`, seeded DB) | health, login, tenant-scoped locations OK |
 | `pnpm dev` smoke run | API + 5 web apps respond |
+| Fresh-clone run of the CI steps (new clone, `pnpm install --frozen-lockfile`, format, lint, typecheck, unit, build, integration, OpenAPI) | pass (after the lint fix below) |
+| Secret scan of every file in both branches' history (key/token patterns + high-entropy assignments) | clean (gitleaks itself runs in CI; it could not be installed in the sandbox) |
 | Browser walkthrough (headless Chrome, desktop + mobile) | sign-in (incl. error), overview, add location, invite cashier, accept invitation as new user, staff portal shows only assigned branch, admin creates tenant, audit log, customer landing — screenshots in `docs/design/phase-0/` |
 
 Found and fixed during verification: a role dropdown whose accessible name included every option (now `aria-label`);
 test-only RLS context mistake; Next.js Turbopack needing extensionless imports in the UI package; React effect rules.
+The fresh-clone run found that type-aware lint needs the shared packages built first (`pnpm lint` now builds them).
+Two test fixtures that looked like secrets are now generated at runtime, and demo screenshots use fictional business
+names only; both were corrected inside the unpushed commits so they never reach GitHub.
 
 ### Not done / not verified
 
-- Push to GitHub, GitHub-hosted CI run, PR, branch protection — waiting for the repository (I-01).
+- Push to GitHub, GitHub-hosted CI run, PR — waiting for the repository (I-01).
+- Branch protection: GitHub offers it for private repositories only on paid plans (Pro, Team, Enterprise), so it needs
+  an owner decision (R-11). Until then main stays stable by convention: PRs, green CI, owner merges.
 - Docker containers not started (no Docker daemon in the build sandbox); `compose.yaml` syntax validated only.
 - No Dockerfiles, staging or production (needs hosting decision and approval).
 - MFA, customer OTP, e-mail delivery — Phase 1.

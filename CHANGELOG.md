@@ -25,6 +25,7 @@ versions follow [SemVer](https://semver.org/) once releases start.
   chance-outcome fallback policy, G01 Spin & Win server rules, 18-entry catalogue.
 - `@qbuzz/ui`: QBUZZ design tokens (WCAG AA contrast tested), Tailwind v4 theme, accessible components, API client and
   session provider; five Next.js apps (dashboard, admin, staff, customer PWA shell, agency placeholder).
+- `pnpm lint` builds shared packages first, so type-aware lint works in a fresh clone and in CI.
 - Documentation: master plan transcription, PRD, module register, game catalogue, user flows, gap analysis, roadmap,
   backlog, sprint, progress, decision and RAID logs, system architecture, database schema, API contracts, 12 ADRs,
   threat model, test strategy, deployment guide, hand-off notes.

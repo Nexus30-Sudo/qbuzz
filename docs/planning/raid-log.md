@@ -16,7 +16,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | R-08 | **DPDP obligations** apply from May 2027, close to launch. | M | H | Consent/notice/retention built in Phases 1–2; counsel review. | Product + counsel | Open |
 | R-09 | **Low-end phone performance** for animated games. | M | M | CSS/Canvas, no heavy game engine, performance budget, real-device tests. | Eng | Open |
 | R-10 | **Single-agent continuity:** most code written by AI agents across sessions. | M | M | Handoff doc, AGENTS.md, ADRs, contract tests, PR reviews by owner. | Eng lead | Mitigated |
-| R-11 | **Unreviewed code reaching main** (branch protection may be unavailable on a free private repo). | M | M | PR workflow by convention; owner reviews and merges; CI must pass. | Owner | Open |
+| R-11 | **Unreviewed code reaching main** (GitHub branch protection for private repos requires a paid plan: Pro, Team or Enterprise). | M | M | PR workflow by convention; owner reviews and merges; CI must pass. | Owner | Open |
 | R-12 | **Infrastructure cost overrun** once hosting is chosen. | L | M | No paid resources without approval; cost estimate per environment before provisioning. | Owner | Open |
 | R-13 | **Dependency churn** (very new majors: Next 16, NestJS 12, Vitest 5, TS 6). | M | L | Pinned versions via pnpm catalog, Dependabot, CI on every PR. | Eng | Open |
 
