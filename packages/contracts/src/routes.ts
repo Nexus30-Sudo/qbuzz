@@ -9,9 +9,22 @@
 import { z } from 'zod';
 import { AuditEvent, PlatformAuditEvent } from './audit.js';
 import { LoginRequest, SessionResponse, type ClientApp } from './auth.js';
+import {
+  Campaign,
+  CampaignListQuery,
+  CampaignParams,
+  CampaignTransitionRequest,
+  CreateCampaignRequest,
+  CreateQrCodeRequest,
+  QrCode,
+  QrCodeParams,
+  UpdateCampaignRequest,
+  UpdateQrCodeRequest,
+} from './campaigns.js';
 import type { PlatformPermission, TenantPermission } from './authz.js';
 import { PageQuery, pageOf, TenantParams, Uuid } from './common.js';
 import { HealthResponse } from './health.js';
+import { PlayCodeParams, PlayOutcome, PlaySession, PlaySessionParams, PlayView } from './play.js';
 import {
   CreateLocationRequest,
   Location,
@@ -60,8 +73,12 @@ export interface RouteDefinition {
   readonly auth: AuthMode;
   readonly clients?: readonly ClientApp[];
   readonly permission?: TenantPermission | PlatformPermission;
-  /** State-changing routes that must carry an Idempotency-Key header. */
-  readonly idempotency?: 'required';
+  /**
+   * required: the request must carry an Idempotency-Key header (the stored response is replayed).
+   * natural: idempotent through a unique constraint in the data model, so repeating the call
+   * returns the same resource; no header. Only allowed on public routes.
+   */
+  readonly idempotency?: 'required' | 'natural';
   /** Optimistic concurrency: the request must send If-Match with the current version. */
   readonly ifMatch?: boolean;
   /** Per-IP limit applied in addition to the global limit. */
@@ -434,6 +451,184 @@ export const routes = {
     successStatus: 200,
     response: pageOf(AuditEvent),
     errors: [401, 403, 404],
+  }),
+
+  // ── Campaigns (Phase 1, demo Spin & Win) ─────────────────────────────────────────────────────
+  campaignsList: defineRoute({
+    id: 'campaigns.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/campaigns',
+    summary: 'List campaigns (branch-limited members see their locations only)',
+    tags: ['Campaigns'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.read',
+    params: TenantParams,
+    query: CampaignListQuery,
+    successStatus: 200,
+    response: pageOf(Campaign),
+    errors: [401, 403, 404],
+  }),
+  campaignsCreate: defineRoute({
+    id: 'campaigns.create',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/campaigns',
+    summary: 'Create a draft Spin & Win campaign with demo prizes',
+    description:
+      'The wheel is validated by the game definition: odds must total 100%, the fallback slice must be a no-prize slice and at least one prize must be winnable.',
+    tags: ['Campaigns'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.edit',
+    idempotency: 'required',
+    params: TenantParams,
+    body: CreateCampaignRequest,
+    successStatus: 201,
+    response: Campaign,
+    errors: [401, 403, 404, 422],
+  }),
+  campaignsGet: defineRoute({
+    id: 'campaigns.get',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}',
+    summary: 'Get a campaign with prize stock and play counts',
+    tags: ['Campaigns'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.read',
+    params: CampaignParams,
+    successStatus: 200,
+    response: Campaign,
+    errors: [401, 403, 404],
+  }),
+  campaignsUpdate: defineRoute({
+    id: 'campaigns.update',
+    method: 'PATCH',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}',
+    summary: 'Edit a draft campaign (optimistic concurrency)',
+    tags: ['Campaigns'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.edit',
+    ifMatch: true,
+    params: CampaignParams,
+    body: UpdateCampaignRequest,
+    successStatus: 200,
+    response: Campaign,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+  campaignsTransition: defineRoute({
+    id: 'campaigns.transition',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}/status',
+    summary: 'Publish, pause, resume or end a campaign',
+    description:
+      'draft → published (publish); published → paused (pause); paused → published (resume); published or paused → ended (end). Every change is audited.',
+    tags: ['Campaigns'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.publish',
+    ifMatch: true,
+    params: CampaignParams,
+    body: CampaignTransitionRequest,
+    successStatus: 200,
+    response: Campaign,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+  qrCodesList: defineRoute({
+    id: 'qr-codes.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes',
+    summary: "List a campaign's QR codes",
+    tags: ['QR codes'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'campaign.read',
+    params: CampaignParams,
+    successStatus: 200,
+    response: z.object({ items: z.array(QrCode) }),
+    errors: [401, 403, 404],
+  }),
+  qrCodesCreate: defineRoute({
+    id: 'qr-codes.create',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes',
+    summary: 'Create a QR code for a campaign (placed at the campaign location)',
+    tags: ['QR codes'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'qr.manage',
+    idempotency: 'required',
+    params: CampaignParams,
+    body: CreateQrCodeRequest,
+    successStatus: 201,
+    response: QrCode,
+    errors: [401, 403, 404, 409, 422],
+  }),
+  qrCodesUpdate: defineRoute({
+    id: 'qr-codes.update',
+    method: 'PATCH',
+    path: '/v1/tenants/{tenantId}/campaigns/{campaignId}/qr-codes/{qrCodeId}',
+    summary: 'Disable or re-enable a QR code (optimistic concurrency)',
+    tags: ['QR codes'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'qr.manage',
+    ifMatch: true,
+    params: QrCodeParams,
+    body: UpdateQrCodeRequest,
+    successStatus: 200,
+    response: QrCode,
+    errors: [401, 403, 404, 412, 422, 428],
+  }),
+
+  // ── Public play (customer web app, no sign-in) ───────────────────────────────────────────────
+  playView: defineRoute({
+    id: 'play.view',
+    method: 'GET',
+    path: '/v1/public/q/{code}',
+    summary: 'Resolve a QR code to its campaign, wheel and disclosed odds',
+    description:
+      "Sets the http-only device cookie if missing. Includes today's session for this device so the page can resume.",
+    tags: ['Public play'],
+    auth: 'public',
+    rateLimit: { limit: 60, ttlSeconds: 60 },
+    params: PlayCodeParams,
+    successStatus: 200,
+    response: PlayView,
+    errors: [404, 410, 429],
+  }),
+  playStart: defineRoute({
+    id: 'play.start',
+    method: 'POST',
+    path: '/v1/public/q/{code}/sessions',
+    summary: "Start (or resume) this device's session for today",
+    description:
+      'Naturally idempotent: one session per device per campaign per local day (unique constraint), so repeating the call returns the same session. Requires the device cookie set by the view call.',
+    tags: ['Public play'],
+    auth: 'public',
+    idempotency: 'natural',
+    rateLimit: { limit: 20, ttlSeconds: 60 },
+    params: PlayCodeParams,
+    successStatus: 201,
+    response: PlaySession,
+    errors: [400, 404, 409, 410, 429],
+  }),
+  playSpin: defineRoute({
+    id: 'play.spin',
+    method: 'POST',
+    path: '/v1/public/q/{code}/sessions/{sessionId}/spin',
+    summary: 'Spin: the server decides the outcome once and stores it',
+    description:
+      'Naturally idempotent: exactly one outcome per session (unique constraint), so a retry returns the stored outcome and never re-rolls. Demo campaigns decrement simulated stock only.',
+    tags: ['Public play'],
+    auth: 'public',
+    idempotency: 'natural',
+    rateLimit: { limit: 20, ttlSeconds: 60 },
+    params: PlaySessionParams,
+    successStatus: 200,
+    response: PlayOutcome,
+    errors: [400, 404, 409, 410, 429],
   }),
 } as const satisfies Record<string, RouteDefinition>;
 
