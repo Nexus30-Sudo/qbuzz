@@ -1,0 +1,8 @@
+{
+  "extends": "@qbuzz/config/tsconfig/node-library.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src", "test", "vitest.integration.config.ts"]
+}
