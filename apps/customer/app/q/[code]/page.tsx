@@ -2,13 +2,16 @@
 
 import type { CustomerVoucher, PlayOutcome, PlayView } from '@qbuzz/contracts';
 import { Alert, Button, Logo, Skeleton } from '@qbuzz/ui';
+import { BoxStage, ScratchStage, type GameOutcome } from '@qbuzz/ui/games';
 import {
+  GAME_COPY,
   PlayStage,
   prefersReducedMotion,
   RewardStage,
   rotationFor,
   VouchersStage,
   wheelThemeFor,
+  type ChanceRow,
   type StageResult,
   type TodaysSpin,
 } from '@qbuzz/ui/spin-wheel';
@@ -34,16 +37,22 @@ type SpinView = PlayView & { game: Extract<PlayView['game'], { type: 'spin-win' 
 const isSpin = (view: PlayView): view is SpinView => view.game.type === 'spin-win';
 
 /**
- * wheel: the Spin & Win stage; reward: "You won" with today's voucher; home: coming back another
- * day (today's spin and every voucher); voucher: one voucher opened from the list.
+ * game: the campaign's game (wheel, scratch card or boxes); reward: "You won" with today's voucher;
+ * home: coming back another day (today's game and every voucher); voucher: one voucher opened from
+ * the list.
  */
 type Screen =
-  { kind: 'wheel' } | { kind: 'reward' } | { kind: 'home' } | { kind: 'voucher'; index: number };
+  { kind: 'game' } | { kind: 'reward' } | { kind: 'home' } | { kind: 'voucher'; index: number };
 
 /** The first screen for a visit, from what the server knows about this phone. */
 function firstScreen(view: PlayView): Screen {
   if ((view.play?.outcome?.voucher ?? null) !== null) return { kind: 'reward' };
-  return view.vouchers.length > 0 ? { kind: 'home' } : { kind: 'wheel' };
+  return view.vouchers.length > 0 ? { kind: 'home' } : { kind: 'game' };
+}
+
+/** Every slice's or result's chance, for Chances & rules. */
+function chancesOf(view: PlayView): readonly ChanceRow[] {
+  return view.game.type === 'spin-win' ? view.game.slices : view.game.results;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -92,8 +101,19 @@ function toResult(outcome: PlayOutcome, view: SpinView): StageResult {
     sliceIndex: outcome.resultIndex,
     isPrize: false,
     title: slice?.label ?? 'No prize',
-    note: 'Come back tomorrow for another spin.',
+    note: GAME_COPY['spin-win'].tomorrow,
   };
+}
+
+/** What a scratch card or a box shows for the server's outcome. */
+function toGameOutcome(outcome: PlayOutcome, view: PlayView): GameOutcome {
+  const label =
+    view.game.type === 'spin-win'
+      ? undefined
+      : view.game.results.find((item) => item.id === outcome.resultId)?.label;
+  return outcome.isPrize
+    ? { isPrize: true, title: outcome.prizeName ?? label ?? 'A prize', note: '' }
+    : { isPrize: false, title: label ?? 'No prize', note: GAME_COPY[view.game.type].tomorrow };
 }
 
 /** Customers land here from a campaign QR code: /q/{code}. */
@@ -101,14 +121,18 @@ export default function PlayPage() {
   const { code } = useParams<{ code: string }>();
   const [view, setView] = useState<PlayView | null>(null);
   const [loadError, setLoadError] = useState<PlayError | null>(null);
-  const [spinError, setSpinError] = useState<PlayError | null>(null);
+  const [playError, setPlayError] = useState<PlayError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>('idle');
   const [rotation, setRotation] = useState(0);
   const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
+  /** Today's game was played on an earlier visit: the card or box shows its result at once. */
+  const [playedBefore, setPlayedBefore] = useState(false);
+  /** The scratch card has cleared, or the box has opened, on this visit. */
+  const [finished, setFinished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [vouchers, setVouchers] = useState<CustomerVoucher[]>([]);
-  const [screen, setScreen] = useState<Screen>({ kind: 'wheel' });
+  const [screen, setScreen] = useState<Screen>({ kind: 'game' });
   /** True once the page has switched screens itself: the new screen's heading takes focus. */
   const [moved, setMoved] = useState(false);
   const outcomeRef = useRef<PlayOutcome | null>(null);
@@ -136,14 +160,17 @@ export default function PlayPage() {
         setVouchers(loaded.vouchers);
         setScreen(firstScreen(loaded));
         const stored = loaded.play?.outcome ?? null;
-        if (stored !== null && isSpin(loaded)) {
-          // Already played today: show the stored result where the wheel stopped.
-          const { style, brand } = loaded.appearance;
-          const pointer = wheelThemeFor(style, brand).pointerAngle;
+        if (stored !== null) {
           setOutcome(stored);
           outcomeRef.current = stored;
-          setRotation(rotationFor(stored.resultIndex, loaded.game.slices.length, 0, 0, pointer));
+          setPlayedBefore(true);
           setPhase('done');
+          if (isSpin(loaded)) {
+            // Already played today: show the stored result where the wheel stopped.
+            const { style, brand } = loaded.appearance;
+            const pointer = wheelThemeFor(style, brand).pointerAngle;
+            setRotation(rotationFor(stored.resultIndex, loaded.game.slices.length, 0, 0, pointer));
+          }
         }
       },
       (error: unknown) => {
@@ -155,33 +182,38 @@ export default function PlayPage() {
     };
   }, [code, attempt]);
 
-  async function spin(current: SpinView) {
+  /** Asks the server to decide today's result (once: a retry gets the same one). */
+  async function play(current: PlayView, choice?: number): Promise<PlayOutcome | null> {
     setBusy(true);
-    setSpinError(null);
+    setPlayError(null);
     try {
-      // The server decides first; the wheel then turns to the slice it chose.
       const session = current.play ?? (await playApi.start(code));
-      const result = session.outcome ?? (await playApi.complete(code, session.sessionId));
-      const count = current.game.slices.length;
-      const pointer = wheelThemeFor(
-        current.appearance.style,
-        current.appearance.brand,
-      ).pointerAngle;
-      // Stop somewhere inside the chosen slice rather than always dead centre (looks natural).
-      const offset = (Math.random() - 0.5) * 0.5 * (360 / count);
+      const result = session.outcome ?? (await playApi.complete(code, session.sessionId, choice));
       setOutcome(result);
       outcomeRef.current = result;
       const won = result.voucher;
       if (won !== null) {
         setVouchers((list) => [won, ...list.filter((item) => item.issuedAt !== won.issuedAt)]);
       }
-      setRotation((from) => rotationFor(result.resultIndex, count, from, 5, pointer + offset));
-      setPhase('spinning');
+      return result;
     } catch (error) {
-      setSpinError(toPlayError(error));
+      setPlayError(toPlayError(error));
+      return null;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function spin(current: SpinView) {
+    // The server decides first; the wheel then turns to the slice it chose.
+    const result = await play(current);
+    if (result === null) return;
+    const count = current.game.slices.length;
+    const pointer = wheelThemeFor(current.appearance.style, current.appearance.brand).pointerAngle;
+    // Stop somewhere inside the chosen slice rather than always dead centre (looks natural).
+    const offset = (Math.random() - 0.5) * 0.5 * (360 / count);
+    setRotation((from) => rotationFor(result.resultIndex, count, from, 5, pointer + offset));
+    setPhase('spinning');
   }
 
   function spinEnded() {
@@ -209,29 +241,31 @@ export default function PlayPage() {
     );
   }
 
-  if (!isSpin(view)) {
-    // Scratch & Win and Mystery Box screens come after their designs are approved (QB-114).
-    return (
-      <Shell>
-        <Alert tone="info" title="This game opens soon">
-          {view.campaign.name} is being set up. Please check back a little later.
-        </Alert>
-      </Shell>
-    );
-  }
-
   const live = view.campaign.availability === 'live';
+  const copy = GAME_COPY[view.game.type];
   const businessLine = `${view.business.name} · ${view.location.name}`;
   const shared = {
     appearance: view.appearance,
     businessLine,
     campaignName: view.campaign.name,
     timeZone: view.location.timeZone,
-    slices: view.game.slices,
+    slices: chancesOf(view),
+    copy,
     focusHeading: moved,
   };
-  const spinAlert =
-    spinError === null ? null : <Problem error={spinError} onRetry={() => setSpinError(null)} />;
+  const playAlert =
+    playError === null ? null : <Problem error={playError} onRetry={() => setPlayError(null)} />;
+  const closedAlert =
+    !live && outcome === null ? (
+      <Alert tone="info" title="Not open right now">
+        {AVAILABILITY_MESSAGES[view.campaign.availability as keyof typeof AVAILABILITY_MESSAGES]}
+      </Alert>
+    ) : null;
+  const vouchersAction =
+    vouchers.length > 0
+      ? { label: `Your vouchers (${vouchers.length})`, onClick: () => go({ kind: 'home' }) }
+      : undefined;
+  const demo = view.campaign.demoMode ? { notice: DEMO_NOTICE } : {};
 
   if (screen.kind === 'reward' && outcome?.voucher !== null && outcome?.voucher !== undefined) {
     return (
@@ -262,7 +296,7 @@ export default function PlayPage() {
     );
   }
   if (screen.kind === 'home' || screen.kind === 'voucher') {
-    const todaysSpin: TodaysSpin = !live
+    const today: TodaysSpin = !live
       ? {
           state: 'closed',
           message:
@@ -276,57 +310,112 @@ export default function PlayPage() {
         <VouchersStage
           {...shared}
           vouchers={vouchers}
-          spin={todaysSpin}
+          spin={today}
           busy={busy}
           onSpin={() => {
-            // The wheel is on screen before the server answers, so it turns from the start.
-            go({ kind: 'wheel' });
-            void spin(view);
+            // The game is on screen before the server answers, so the wheel turns from the start.
+            go({ kind: 'game' });
+            if (isSpin(view)) void spin(view);
           }}
           onShow={(index) => go({ kind: 'voucher', index })}
-          {...(view.campaign.demoMode ? { notice: DEMO_NOTICE } : {})}
+          {...demo}
         >
-          {spinAlert}
+          {playAlert}
         </VouchersStage>
       </main>
     );
   }
 
+  const decided = outcome === null ? null : toGameOutcome(outcome, view);
+  const prizeAction =
+    outcome?.voucher === null || outcome?.voucher === undefined
+      ? undefined
+      : { label: 'Show my voucher', onClick: () => go({ kind: 'reward' }) };
+
+  if (view.game.type === 'scratch-win') {
+    return (
+      <main>
+        <ScratchStage
+          appearance={view.appearance}
+          businessLine={businessLine}
+          title={view.campaign.name}
+          results={view.game.results}
+          revealPercent={view.game.revealPercent}
+          result={decided}
+          revealed={playedBefore}
+          canPlay={live && (outcome === null || !playedBefore)}
+          busy={busy}
+          onPlay={() => void play(view)}
+          onRevealed={() => setFinished(true)}
+          {...(prizeAction === undefined ? {} : { prizeAction })}
+          {...((finished || playedBefore) &&
+          vouchersAction !== undefined &&
+          prizeAction === undefined
+            ? { footerAction: vouchersAction }
+            : {})}
+          {...demo}
+        >
+          {closedAlert}
+          {playAlert}
+        </ScratchStage>
+      </main>
+    );
+  }
+
+  if (view.game.type === 'mystery-box') {
+    return (
+      <main>
+        <BoxStage
+          appearance={view.appearance}
+          businessLine={businessLine}
+          title={view.campaign.name}
+          results={view.game.results}
+          boxCount={view.game.boxCount}
+          choice={outcome?.choice ?? null}
+          result={decided}
+          opened={playedBefore}
+          canPlay={live && outcome === null}
+          busy={busy}
+          onPick={(box) => void play(view, box)}
+          onOpened={() => setFinished(true)}
+          {...(prizeAction === undefined ? {} : { prizeAction })}
+          {...((finished || playedBefore) &&
+          vouchersAction !== undefined &&
+          prizeAction === undefined
+            ? { footerAction: vouchersAction }
+            : {})}
+          {...demo}
+        >
+          {closedAlert}
+          {playAlert}
+        </BoxStage>
+      </main>
+    );
+  }
+
+  const wheel: SpinView = view as SpinView;
   return (
     <main>
       <PlayStage
-        appearance={view.appearance}
-        businessLine={`${view.business.name} · ${view.location.name}`}
-        title={view.campaign.name}
-        slices={view.game.slices}
-        spinDurationMs={view.game.spinDurationMs}
+        appearance={wheel.appearance}
+        businessLine={businessLine}
+        title={wheel.campaign.name}
+        slices={wheel.game.slices}
+        spinDurationMs={wheel.game.spinDurationMs}
         phase={phase}
         rotation={rotation}
-        result={outcome === null ? null : toResult(outcome, view)}
+        result={outcome === null ? null : toResult(outcome, wheel)}
         canSpin={live}
         busy={busy}
-        onSpin={() => void spin(view)}
+        onSpin={() => void spin(wheel)}
         onSpinEnd={spinEnded}
-        {...(phase === 'done' && vouchers.length > 0
-          ? {
-              footerAction: {
-                label: `Your vouchers (${vouchers.length})`,
-                onClick: () => go({ kind: 'home' }),
-              },
-            }
+        {...(phase === 'done' && vouchersAction !== undefined
+          ? { footerAction: vouchersAction }
           : {})}
-        {...(view.campaign.demoMode ? { notice: DEMO_NOTICE } : {})}
+        {...demo}
       >
-        {!live && outcome === null ? (
-          <Alert tone="info" title="Not open right now">
-            {
-              AVAILABILITY_MESSAGES[
-                view.campaign.availability as keyof typeof AVAILABILITY_MESSAGES
-              ]
-            }
-          </Alert>
-        ) : null}
-        {spinAlert}
+        {closedAlert}
+        {playAlert}
         {phase === 'done' && outcome !== null && outcome.voucher === null && vouchers.length > 0 ? (
           <Button variant="secondary" onClick={() => go({ kind: 'home' })}>
             Your vouchers ({vouchers.length})
