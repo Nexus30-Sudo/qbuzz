@@ -2,13 +2,13 @@
 
 import type { CampaignAppearance, CustomerVoucher } from '@qbuzz/contracts';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { GAME_COPY, type ChanceRow, type GameCopy } from './copy';
 import {
   ChancesSheet,
   openStageSheet,
   StageBackdrop,
   stageChipStyle,
   stageTitleFont,
-  type StageSlice,
 } from './play-stage';
 import { stageThemeFor } from './themes';
 import { VoucherList, VoucherTicket } from './vouchers';
@@ -20,7 +20,10 @@ interface SharedProps {
   campaignName: string;
   /** The branch's time zone: dates are shown as the shop sees them. */
   timeZone: string;
-  slices: readonly StageSlice[];
+  /** Every slice's or result's chance, for Chances & rules. */
+  slices: readonly ChanceRow[];
+  /** The campaign's game: its words for today's play and its rules. Spin & Win by default. */
+  copy?: GameCopy;
   /** Move focus to the heading, after the page switched to this screen. */
   focusHeading?: boolean;
   frame?: 'page' | 'phone';
@@ -57,6 +60,7 @@ export function RewardStage({
   campaignName,
   timeZone,
   slices,
+  copy = GAME_COPY['spin-win'],
   voucher,
   variant,
   otherVouchers = 0,
@@ -76,7 +80,14 @@ export function RewardStage({
     <StageBackdrop
       appearance={appearance}
       {...(frame === undefined ? {} : { frame })}
-      front={<ChancesSheet slices={slices} sheet={sheet} />}
+      front={
+        <ChancesSheet
+          slices={slices}
+          sheet={sheet}
+          rules={copy.rules}
+          caption={copy.chancesCaption}
+        />
+      }
     >
       <div className="flex min-h-11 items-center justify-between gap-3">
         {onBack === undefined ? (
@@ -212,6 +223,7 @@ export function VouchersStage({
   campaignName,
   timeZone,
   slices,
+  copy = GAME_COPY['spin-win'],
   vouchers,
   spin,
   busy = false,
@@ -229,17 +241,20 @@ export function VouchersStage({
   const sheet = useRef<HTMLDialogElement>(null);
   const heading = useHeadingFocus(focusHeading);
   const status =
-    spin.state === 'ready'
-      ? 'One spin a day. Today’s spin is ready.'
-      : spin.state === 'used'
-        ? 'You have used today’s spin. Come back tomorrow.'
-        : spin.message;
+    spin.state === 'ready' ? copy.ready : spin.state === 'used' ? copy.used : spin.message;
 
   return (
     <StageBackdrop
       appearance={appearance}
       {...(frame === undefined ? {} : { frame })}
-      front={<ChancesSheet slices={slices} sheet={sheet} />}
+      front={
+        <ChancesSheet
+          slices={slices}
+          sheet={sheet}
+          rules={copy.rules}
+          caption={copy.chancesCaption}
+        />
+      }
     >
       <div className="flex min-h-11 items-center">
         <p className="text-sm font-bold" style={{ color: stage.subtext }}>
@@ -292,7 +307,7 @@ export function VouchersStage({
               textTransform: stage.titleUppercase ? 'uppercase' : 'none',
             }}
           >
-            {busy ? 'One moment…' : 'Spin the wheel'}
+            {busy ? 'One moment…' : copy.play}
           </button>
         ) : null}
       </div>
