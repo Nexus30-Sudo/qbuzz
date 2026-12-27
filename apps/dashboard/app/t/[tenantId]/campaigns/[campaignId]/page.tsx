@@ -35,6 +35,7 @@ import { describeEffects } from '../../../../../components/wheel-style-picker';
 import {
   customerUrl,
   formatPercent,
+  oddsOf,
   STATUS_LABELS,
   STATUS_TONES,
   type Campaign,
@@ -206,6 +207,9 @@ export default function CampaignPage() {
 
   const location = locations.data?.items.find((item) => item.id === data.locationId);
   const prizeById = new Map(data.prizes.map((prize) => [prize.id, prize]));
+  const odds = oddsOf(data);
+  // Wheel colours belong to Spin & Win; the other games get their look with their screens.
+  const wheel = data.gameType === 'spin-win' ? data.spinWin : null;
   const actions = can('campaign.publish')
     ? ACTIONS.filter((item) => item.when.includes(data.status))
     : [];
@@ -257,14 +261,18 @@ export default function CampaignPage() {
           <Card>
             <CardHeader
               title="Odds and prizes"
-              description="Customers see these chances before they spin."
+              description={
+                wheel === null
+                  ? 'Customers see these chances before they play.'
+                  : 'Customers see these chances before they spin.'
+              }
             />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-y border-line bg-surface-sunken text-ink-muted">
                   <tr>
                     <th scope="col" className="px-5 py-2 font-semibold">
-                      Slice
+                      {odds.heading}
                     </th>
                     <th scope="col" className="px-5 py-2 font-semibold">
                       Chance
@@ -278,25 +286,27 @@ export default function CampaignPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {data.spinWin.slices.map((slice, index) => {
+                  {odds.rows.map((slice, index) => {
                     const prize = slice.prizeId === null ? undefined : prizeById.get(slice.prizeId);
                     return (
                       <tr key={slice.id}>
                         <td className="px-5 py-3">
                           <span className="flex items-center gap-2 font-medium text-ink">
-                            <span
-                              aria-hidden="true"
-                              className="size-3 rounded-full"
-                              style={{
-                                backgroundColor: sliceSwatch(
-                                  wheelThemeFor(data.appearance.style, data.appearance.brand),
-                                  index,
-                                  data.spinWin.slices.length,
-                                ),
-                              }}
-                            />
+                            {wheel === null ? null : (
+                              <span
+                                aria-hidden="true"
+                                className="size-3 rounded-full"
+                                style={{
+                                  backgroundColor: sliceSwatch(
+                                    wheelThemeFor(data.appearance.style, data.appearance.brand),
+                                    index,
+                                    wheel.slices.length,
+                                  ),
+                                }}
+                              />
+                            )}
                             {slice.label}
-                            {slice.id === data.spinWin.fallbackSliceId ? (
+                            {slice.id === odds.fallbackId ? (
                               <Badge tone="neutral">Fallback</Badge>
                             ) : null}
                           </span>
@@ -390,46 +400,50 @@ export default function CampaignPage() {
               </div>
             </dl>
           </Card>
-          <Card>
-            <CardHeader title="Wheel style" />
-            <div className="flex flex-col gap-3 p-5">
-              <div
-                className="flex items-center justify-center rounded-xl p-4"
-                style={{
-                  background: stageThemeFor(data.appearance.style, data.appearance.brand)
-                    .background,
-                }}
-              >
-                <SpinWheel
-                  wheelStyle={data.appearance.style}
-                  {...(data.appearance.brand === undefined
-                    ? {}
-                    : { brandColors: data.appearance.brand })}
-                  shine={data.appearance.shine ?? 'glossy'}
-                  label="Campaign wheel"
-                  rotation={0}
-                  spinning={false}
-                  durationMs={data.spinWin.spinDurationMs}
-                  slices={data.spinWin.slices}
-                />
-              </div>
-              <div>
-                <p className="font-semibold text-ink">
-                  {STYLE_INFO[data.appearance.style].name} ·{' '}
-                  {SHINE_INFO[data.appearance.shine ?? 'glossy'].name}
-                </p>
-                <p className="text-sm text-ink-muted">{describeEffects(data.appearance.effects)}</p>
-              </div>
-              {can('campaign.edit') && data.status !== 'ended' ? (
-                <Link
-                  href={`/t/${tenantId}/campaigns/${campaignId}/style`}
-                  className="text-sm font-medium text-brand hover:underline"
+          {wheel === null ? null : (
+            <Card>
+              <CardHeader title="Wheel style" />
+              <div className="flex flex-col gap-3 p-5">
+                <div
+                  className="flex items-center justify-center rounded-xl p-4"
+                  style={{
+                    background: stageThemeFor(data.appearance.style, data.appearance.brand)
+                      .background,
+                  }}
                 >
-                  Change style
-                </Link>
-              ) : null}
-            </div>
-          </Card>
+                  <SpinWheel
+                    wheelStyle={data.appearance.style}
+                    {...(data.appearance.brand === undefined
+                      ? {}
+                      : { brandColors: data.appearance.brand })}
+                    shine={data.appearance.shine ?? 'glossy'}
+                    label="Campaign wheel"
+                    rotation={0}
+                    spinning={false}
+                    durationMs={wheel.spinDurationMs}
+                    slices={wheel.slices}
+                  />
+                </div>
+                <div>
+                  <p className="font-semibold text-ink">
+                    {STYLE_INFO[data.appearance.style].name} ·{' '}
+                    {SHINE_INFO[data.appearance.shine ?? 'glossy'].name}
+                  </p>
+                  <p className="text-sm text-ink-muted">
+                    {describeEffects(data.appearance.effects)}
+                  </p>
+                </div>
+                {can('campaign.edit') && data.status !== 'ended' ? (
+                  <Link
+                    href={`/t/${tenantId}/campaigns/${campaignId}/style`}
+                    className="text-sm font-medium text-brand hover:underline"
+                  >
+                    Change style
+                  </Link>
+                ) : null}
+              </div>
+            </Card>
+          )}
         </aside>
       </div>
     </>

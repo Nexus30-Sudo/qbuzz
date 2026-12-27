@@ -45,9 +45,12 @@ const segment = (value: string) => encodeURIComponent(value);
 export const playApi = {
   view: (code: string) => call<PlayView>(`/q/${segment(code)}`),
   start: (code: string) => call<PlaySession>(`/q/${segment(code)}/sessions`, { method: 'POST' }),
-  spin: (code: string, sessionId: string) =>
-    call<PlayOutcome>(`/q/${segment(code)}/sessions/${segment(sessionId)}/spin`, {
+  /** Plays today's session. Mystery Box sends the box opened; the other games send nothing. */
+  complete: (code: string, sessionId: string, choice?: number) =>
+    call<PlayOutcome>(`/q/${segment(code)}/sessions/${segment(sessionId)}/complete`, {
       method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(choice === undefined ? {} : { choice }),
     }),
 };
 

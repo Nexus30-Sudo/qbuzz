@@ -85,6 +85,14 @@ export default function WheelStylePage() {
     );
   }
 
+  if (data.gameType !== 'spin-win') {
+    return (
+      <Alert tone="info" title="Wheel styles are for Spin & Win">
+        This campaign plays another game. Its look is chosen with that game&apos;s screens.
+      </Alert>
+    );
+  }
+  const wheel = data.spinWin;
   const ended = data.status === 'ended';
   const locked = ended || !canEdit;
   const chosen = draft ?? data.appearance;
@@ -151,7 +159,7 @@ export default function WheelStylePage() {
           <WheelStyleChoices
             value={chosen.style}
             onChange={(style) => choose(withStyle(chosen, style))}
-            slices={data.spinWin.slices}
+            slices={wheel.slices}
             brand={chosen.brand}
             shine={chosen.shine ?? 'glossy'}
             disabled={locked}
@@ -180,7 +188,7 @@ export default function WheelStylePage() {
               onChange={(shine) => choose({ ...chosen, shine })}
               style={chosen.style}
               brand={chosen.brand}
-              slices={data.spinWin.slices}
+              slices={wheel.slices}
               disabled={locked}
             />
           </Card>
@@ -208,14 +216,14 @@ export default function WheelStylePage() {
               appearance={chosen}
               businessLine={[membership?.tenantName, locationName].filter(Boolean).join(' · ')}
               title={data.name}
-              slices={data.spinWin.slices.map((slice) => ({
+              slices={wheel.slices.map((slice) => ({
                 id: slice.id,
                 label: slice.label,
                 oddsPercent: slice.weightBasisPoints / 100,
                 prizeName:
                   slice.prizeId === null ? null : (prizeById.get(slice.prizeId)?.name ?? null),
               }))}
-              spinDurationMs={data.spinWin.spinDurationMs}
+              spinDurationMs={wheel.spinDurationMs}
               {...(data.demoMode ? { notice: DEMO_NOTICE } : {})}
             />
             {locked ? null : (

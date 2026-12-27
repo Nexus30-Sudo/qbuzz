@@ -29,6 +29,10 @@ const VOUCHER_DELAY_MS = 1800;
 
 type Phase = 'idle' | 'spinning' | 'done';
 
+/** A campaign that plays Spin & Win. */
+type SpinView = PlayView & { game: Extract<PlayView['game'], { type: 'spin-win' }> };
+const isSpin = (view: PlayView): view is SpinView => view.game.type === 'spin-win';
+
 /**
  * wheel: the Spin & Win stage; reward: "You won" with today's voucher; home: coming back another
  * day (today's spin and every voucher); voucher: one voucher opened from the list.
@@ -74,18 +78,18 @@ function Problem({ error, onRetry }: { error: PlayError; onRetry: () => void }) 
   );
 }
 
-function toResult(outcome: PlayOutcome, view: PlayView): StageResult {
-  const slice = view.game.slices.find((item) => item.id === outcome.sliceId);
+function toResult(outcome: PlayOutcome, view: SpinView): StageResult {
+  const slice = view.game.slices.find((item) => item.id === outcome.resultId);
   if (outcome.isPrize) {
     return {
-      sliceIndex: outcome.sliceIndex,
+      sliceIndex: outcome.resultIndex,
       isPrize: true,
       title: outcome.prizeName ?? slice?.label ?? 'A prize',
       note: outcome.voucher === null ? '' : 'Your voucher is coming up…',
     };
   }
   return {
-    sliceIndex: outcome.sliceIndex,
+    sliceIndex: outcome.resultIndex,
     isPrize: false,
     title: slice?.label ?? 'No prize',
     note: 'Come back tomorrow for another spin.',
@@ -132,13 +136,13 @@ export default function PlayPage() {
         setVouchers(loaded.vouchers);
         setScreen(firstScreen(loaded));
         const stored = loaded.play?.outcome ?? null;
-        if (stored !== null) {
+        if (stored !== null && isSpin(loaded)) {
           // Already played today: show the stored result where the wheel stopped.
           const { style, brand } = loaded.appearance;
           const pointer = wheelThemeFor(style, brand).pointerAngle;
           setOutcome(stored);
           outcomeRef.current = stored;
-          setRotation(rotationFor(stored.sliceIndex, loaded.game.slices.length, 0, 0, pointer));
+          setRotation(rotationFor(stored.resultIndex, loaded.game.slices.length, 0, 0, pointer));
           setPhase('done');
         }
       },
@@ -151,13 +155,13 @@ export default function PlayPage() {
     };
   }, [code, attempt]);
 
-  async function spin(current: PlayView) {
+  async function spin(current: SpinView) {
     setBusy(true);
     setSpinError(null);
     try {
       // The server decides first; the wheel then turns to the slice it chose.
       const session = current.play ?? (await playApi.start(code));
-      const result = session.outcome ?? (await playApi.spin(code, session.sessionId));
+      const result = session.outcome ?? (await playApi.complete(code, session.sessionId));
       const count = current.game.slices.length;
       const pointer = wheelThemeFor(
         current.appearance.style,
@@ -171,7 +175,7 @@ export default function PlayPage() {
       if (won !== null) {
         setVouchers((list) => [won, ...list.filter((item) => item.issuedAt !== won.issuedAt)]);
       }
-      setRotation((from) => rotationFor(result.sliceIndex, count, from, 5, pointer + offset));
+      setRotation((from) => rotationFor(result.resultIndex, count, from, 5, pointer + offset));
       setPhase('spinning');
     } catch (error) {
       setSpinError(toPlayError(error));
@@ -201,6 +205,17 @@ export default function PlayPage() {
       <Shell>
         <Skeleton className="h-16" />
         <Skeleton className="aspect-square w-full" />
+      </Shell>
+    );
+  }
+
+  if (!isSpin(view)) {
+    // Scratch & Win and Mystery Box screens come after their designs are approved (QB-114).
+    return (
+      <Shell>
+        <Alert tone="info" title="This game opens soon">
+          {view.campaign.name} is being set up. Please check back a little later.
+        </Alert>
       </Shell>
     );
   }
