@@ -113,8 +113,8 @@ describe('G01 Spin & Win outcomes (server-assigned)', () => {
           hasStock: () => true,
         });
         if (outcome === undefined) return false;
-        const index = outcome.display.sliceIndex as number;
-        return wheel.slices[index]?.id === outcome.display.sliceId;
+        const index = outcome.display.resultIndex;
+        return wheel.slices[index]?.id === outcome.display.resultId;
       }),
     );
   });
@@ -126,7 +126,7 @@ describe('G01 Spin & Win outcomes (server-assigned)', () => {
         hasStock: () => false,
       });
       expect(outcome?.prizeId).toBeNull();
-      if (outcome?.fallbackApplied === true) expect(outcome.display.sliceId).toBe('try-1');
+      if (outcome?.fallbackApplied === true) expect(outcome.display.resultId).toBe('try-1');
     }
   });
 
