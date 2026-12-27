@@ -23,13 +23,14 @@ export class Device {
     return this.write(`/v1/public/q/${code}/sessions`, origin);
   }
 
-  spin(code: string, sessionId: string): request.Test {
-    return this.write(`/v1/public/q/${code}/sessions/${sessionId}/spin`, CUSTOMER_ORIGIN);
+  /** Plays the session: spins the wheel, scratches the card, or opens box `choice`. */
+  complete(code: string, sessionId: string, body: { choice?: number } = {}): request.Test {
+    return this.write(`/v1/public/q/${code}/sessions/${sessionId}/complete`, CUSTOMER_ORIGIN, body);
   }
 
-  private write(path: string, origin: string): request.Test {
+  private write(path: string, origin: string, body?: object): request.Test {
     let call = request(this.server).post(path).set('Origin', origin);
     if (this.cookie !== undefined) call = call.set('Cookie', this.cookie);
-    return call.send();
+    return body === undefined ? call.send() : call.send(body);
   }
 }

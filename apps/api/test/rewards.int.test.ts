@@ -127,7 +127,7 @@ async function win(campaign = coffee) {
   const phone = new Device(h.server);
   await phone.view(campaign.qrCode);
   const session = (await phone.start(campaign.qrCode)).body as { sessionId: string };
-  const spun = await phone.spin(campaign.qrCode, session.sessionId);
+  const spun = await phone.complete(campaign.qrCode, session.sessionId);
   expect(spun.status).toBe(200);
   const code = (spun.body as { voucher: { code: string } }).voucher.code;
   const found = await owner.post(`${tenantPath}/vouchers/find`, { code });

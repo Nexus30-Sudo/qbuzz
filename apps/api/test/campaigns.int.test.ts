@@ -453,20 +453,22 @@ describe('playing from a QR code', () => {
     const phone = new Device(h.server);
     await phone.view(live.qr.code);
     const session = (await phone.start(live.qr.code)).body as { sessionId: string };
-    const spun = await phone.spin(live.qr.code, session.sessionId);
+    const spun = await phone.complete(live.qr.code, session.sessionId);
     expect(spun.status).toBe(200);
     const outcome = spun.body as {
-      sliceId: string;
-      sliceIndex: number;
+      resultId: string;
+      resultIndex: number;
+      choice: number | null;
       isPrize: boolean;
       prizeName: string | null;
       demo: boolean;
     };
-    expect(cafeWheel().slices[outcome.sliceIndex]?.id).toBe(outcome.sliceId);
+    expect(cafeWheel().slices[outcome.resultIndex]?.id).toBe(outcome.resultId);
+    expect(outcome.choice).toBeNull();
     expect(outcome.isPrize).toBe(outcome.prizeName !== null);
     expect(outcome.demo).toBe(true);
 
-    const retried = await phone.spin(live.qr.code, session.sessionId);
+    const retried = await phone.complete(live.qr.code, session.sessionId);
     expect(retried.body).toEqual(spun.body);
     const reloaded = await phone.view(live.qr.code);
     expect(reloaded.body.play).toMatchObject({ status: 'completed', outcome: spun.body });
@@ -481,7 +483,7 @@ describe('playing from a QR code', () => {
     const session = (await victim.start(live.qr.code)).body as { sessionId: string };
     const attacker = new Device(h.server);
     await attacker.view(live.qr.code);
-    expect((await attacker.spin(live.qr.code, session.sessionId)).status).toBe(404);
+    expect((await attacker.complete(live.qr.code, session.sessionId)).status).toBe(404);
   });
 
   it('refuses sessions from an earlier day', async () => {
@@ -494,7 +496,7 @@ describe('playing from a QR code', () => {
         .set({ playDate: '2000-01-01' })
         .where(eq(gameSessions.id, session.sessionId)),
     );
-    const response = await phone.spin(live.qr.code, session.sessionId);
+    const response = await phone.complete(live.qr.code, session.sessionId);
     expect(response.status).toBe(410);
     expect(response.body.code).toBe('session_expired');
   });
@@ -535,14 +537,14 @@ describe('playing from a QR code', () => {
       sessions.push(((await phone.start(jackpot.qr.code)).body as { sessionId: string }).sessionId);
     }
     const results = await Promise.all(
-      phones.map((phone, index) => phone.spin(jackpot.qr.code, sessions[index]!)),
+      phones.map((phone, index) => phone.complete(jackpot.qr.code, sessions[index]!)),
     );
     expect(results.every((result) => result.status === 200)).toBe(true);
     const winners = results.filter((result) => result.body.isPrize === true);
     expect(winners).toHaveLength(1);
     // Everyone else drew the jackpot too, found no stock and got the declared fallback.
     for (const result of results.filter((item) => item.body.isPrize === false)) {
-      expect(result.body.sliceId).toBe('none-1');
+      expect(result.body.resultId).toBe('none-1');
     }
 
     const after = (await owner.get(`${base}/${jackpot.campaign.id}`)).body as CampaignBody;
