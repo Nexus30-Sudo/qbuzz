@@ -127,7 +127,11 @@ export default function RewardsReportPage() {
   const [custom, setCustom] = useState({ from: shiftDay(today, -6), to: today });
   const [campaign, setCampaign] = useState<{ id: string; name: string } | null>(null);
   const [download, setDownload] = useState<{ kind: string; rows: number } | null>(null);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadNotice, setDownloadNotice] = useState<{
+    tone: 'danger' | 'warning';
+    title: string;
+    text: string;
+  } | null>(null);
 
   const range = period === 'custom' ? custom : periodRange(period, today);
   const days = dayCount(range.from, range.to);
@@ -171,7 +175,7 @@ export default function RewardsReportPage() {
   const data = report.data;
 
   async function exportAll(kind: 'redemptions' | 'vouchers') {
-    setDownloadError(null);
+    setDownloadNotice(null);
     setDownload({ kind, rows: 0 });
     try {
       const path = `/v1/tenants/${rewards.tenantId}/reports/rewards/${kind}/export`;
@@ -193,10 +197,19 @@ export default function RewardsReportPage() {
           : voucherRows(rows as TenantVoucher[]);
       const scope = campaign === null ? '' : `-${campaign.name.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
       saveCsv(`qbuzz-${kind}${scope}-${filter.from}-to-${filter.to}.csv`, toCsv(table));
+      if (cursor !== null) {
+        setDownloadNotice({
+          tone: 'warning',
+          title: 'Part of the period only',
+          text: `The file stops at ${rows.length.toLocaleString('en-IN')} rows. Choose a shorter period for the rest.`,
+        });
+      }
     } catch (failure) {
-      setDownloadError(
-        failure instanceof Error ? failure.message : 'The download failed. Try again.',
-      );
+      setDownloadNotice({
+        tone: 'danger',
+        title: 'The download failed',
+        text: failure instanceof Error ? failure.message : 'Something went wrong. Try again.',
+      });
     } finally {
       setDownload(null);
     }
@@ -399,9 +412,9 @@ export default function RewardsReportPage() {
               ? ''
               : `Preparing the file… ${download.rows.toLocaleString('en-IN')} rows so far`}
           </p>
-          {downloadError === null ? null : (
-            <Alert tone="danger" title="The download failed">
-              {downloadError}
+          {downloadNotice === null ? null : (
+            <Alert tone={downloadNotice.tone} title={downloadNotice.title}>
+              {downloadNotice.text}
             </Alert>
           )}
         </Card>
