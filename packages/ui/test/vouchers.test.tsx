@@ -254,6 +254,25 @@ describe('RewardStage', () => {
     await noViolations(container);
   });
 
+  it('no longer says "You won" once the business has cancelled the voucher', () => {
+    render(
+      <RewardStage
+        appearance={appearance}
+        businessLine="Demo Cafe · Gandhipuram"
+        businessName="Demo Cafe"
+        campaignName="Margazhi Spin"
+        timeZone={ZONE}
+        slices={slices}
+        voucher={cancelled}
+        variant="won"
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Your voucher' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'You won' })).toBeNull();
+    expect(screen.getByText('Demo Cafe cancelled this voucher on 27 Dec.')).toBeTruthy();
+  });
+
   it('opened from the list: says "Your voucher", goes back, and moves focus to its heading', async () => {
     const onBack = vi.fn();
     render(

@@ -120,7 +120,8 @@ export function RewardStage({
           color: 'transparent',
         }}
       >
-        {variant === 'won' ? 'You won' : 'Your voucher'}
+        {/* A win the business has since cancelled is no longer announced as a win. */}
+        {variant === 'won' && voucher.status !== 'cancelled' ? 'You won' : 'Your voucher'}
       </h1>
       <p className="mt-1.5 text-center text-[26px] leading-tight font-extrabold text-balance">
         {voucher.prizeName}
