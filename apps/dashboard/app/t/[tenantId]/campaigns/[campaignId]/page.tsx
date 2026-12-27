@@ -35,6 +35,7 @@ import { describeEffects } from '../../../../../components/wheel-style-picker';
 import {
   customerUrl,
   formatPercent,
+  GAME_NAMES,
   oddsOf,
   STATUS_LABELS,
   STATUS_TONES,
@@ -218,7 +219,7 @@ export default function CampaignPage() {
     <>
       <PageHeader
         title={data.name}
-        description={['Spin & Win', location?.name].filter(Boolean).join(' · ')}
+        description={[GAME_NAMES[data.gameType], location?.name].filter(Boolean).join(' · ')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={STATUS_TONES[data.status]}>{STATUS_LABELS[data.status]}</Badge>
