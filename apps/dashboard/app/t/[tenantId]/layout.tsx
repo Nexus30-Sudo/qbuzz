@@ -1,5 +1,6 @@
 'use client';
 
+import { roleHasPermission, type TenantPermission } from '@qbuzz/contracts';
 import { AppShell, Badge, Button, Spinner, type NavItem } from '@qbuzz/ui';
 import { useSession } from '@qbuzz/ui/session';
 import Link from 'next/link';
@@ -32,19 +33,18 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
   }
 
   const base = `/t/${tenantId}`;
+  const can = (permission: TenantPermission) => roleHasPermission(membership.role, permission);
+  const section = (path: string, label: string, shown = true): NavItem[] =>
+    shown
+      ? [{ href: `${base}/${path}`, label, current: pathname.startsWith(`${base}/${path}`) }]
+      : [];
+  // Each person sees the sections their role can use (finance has no campaigns, for example).
   const nav: NavItem[] = [
     { href: base, label: 'Overview', current: pathname === base },
-    {
-      href: `${base}/campaigns`,
-      label: 'Campaigns',
-      current: pathname.startsWith(`${base}/campaigns`),
-    },
-    {
-      href: `${base}/locations`,
-      label: 'Locations',
-      current: pathname.startsWith(`${base}/locations`),
-    },
-    { href: `${base}/team`, label: 'Team', current: pathname.startsWith(`${base}/team`) },
+    ...section('campaigns', 'Campaigns', can('campaign.read')),
+    ...section('rewards', 'Rewards', can('reward.read') || can('redemption.void.approve')),
+    ...section('locations', 'Locations'),
+    ...section('team', 'Team', can('member.read')),
   ];
 
   return (
