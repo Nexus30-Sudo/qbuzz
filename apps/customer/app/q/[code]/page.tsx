@@ -1,8 +1,14 @@
 'use client';
 
-import type { CustomerVoucher, PlayOutcome, PlayView } from '@qbuzz/contracts';
+import type { CustomerFeedback, CustomerVoucher, PlayOutcome, PlayView } from '@qbuzz/contracts';
 import { Alert, Button, Logo, Skeleton } from '@qbuzz/ui';
-import { BoxStage, ScratchStage, type GameOutcome } from '@qbuzz/ui/games';
+import {
+  BoxStage,
+  ScratchStage,
+  VisitFeedback,
+  type FeedbackAnswers,
+  type GameOutcome,
+} from '@qbuzz/ui/games';
 import {
   GAME_COPY,
   PlayStage,
@@ -17,7 +23,7 @@ import {
 } from '@qbuzz/ui/spin-wheel';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { playApi, toPlayError, type PlayError } from '../../../lib/play-api';
+import { feedbackProblem, playApi, toPlayError, type PlayError } from '../../../lib/play-api';
 
 const AVAILABILITY_MESSAGES = {
   not_started: 'This campaign has not started yet. Come back soon!',
@@ -132,6 +138,10 @@ export default function PlayPage() {
   const [finished, setFinished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [vouchers, setVouchers] = useState<CustomerVoucher[]>([]);
+  /** Today's session on this phone, once started: feedback is about this visit. */
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  /** What this phone said about today's visit (private feedback, once per visit). */
+  const [feedback, setFeedback] = useState<CustomerFeedback | null>(null);
   const [screen, setScreen] = useState<Screen>({ kind: 'game' });
   /** True once the page has switched screens itself: the new screen's heading takes focus. */
   const [moved, setMoved] = useState(false);
@@ -158,6 +168,8 @@ export default function PlayPage() {
         setView(loaded);
         setLoadError(null);
         setVouchers(loaded.vouchers);
+        setSessionId(loaded.play?.sessionId ?? null);
+        setFeedback(loaded.play?.feedback ?? null);
         setScreen(firstScreen(loaded));
         const stored = loaded.play?.outcome ?? null;
         if (stored !== null) {
@@ -188,6 +200,7 @@ export default function PlayPage() {
     setPlayError(null);
     try {
       const session = current.play ?? (await playApi.start(code));
+      setSessionId(session.sessionId);
       const result = session.outcome ?? (await playApi.complete(code, session.sessionId, choice));
       setOutcome(result);
       outcomeRef.current = result;
@@ -214,6 +227,16 @@ export default function PlayPage() {
     const offset = (Math.random() - 0.5) * 0.5 * (360 / count);
     setRotation((from) => rotationFor(result.resultIndex, count, from, 5, pointer + offset));
     setPhase('spinning');
+  }
+
+  /** Sends the private feedback; the card shows the customer's own words once stored. */
+  async function sendFeedback(answers: FeedbackAnswers) {
+    if (sessionId === null) throw new Error(feedbackProblem(toPlayError(null)));
+    try {
+      setFeedback(await playApi.feedback(code, sessionId, answers));
+    } catch (error) {
+      throw new Error(feedbackProblem(toPlayError(error)));
+    }
   }
 
   function spinEnded() {
@@ -266,6 +289,18 @@ export default function PlayPage() {
       ? { label: `Your vouchers (${vouchers.length})`, onClick: () => go({ kind: 'home' }) }
       : undefined;
   const demo = view.campaign.demoMode ? { notice: DEMO_NOTICE } : {};
+  // After the game, the same for everyone: private feedback, then the branch's review link.
+  const visit =
+    outcome === null || sessionId === null ? undefined : (
+      <VisitFeedback
+        appearance={view.appearance}
+        businessName={view.business.name}
+        feedback={feedback}
+        reviewUrl={view.location.reviewUrl}
+        onSend={sendFeedback}
+      />
+    );
+  const afterVisit = visit === undefined ? {} : { after: visit };
 
   if (screen.kind === 'reward' && outcome?.voucher !== null && outcome?.voucher !== undefined) {
     return (
@@ -277,6 +312,7 @@ export default function PlayPage() {
           variant="won"
           otherVouchers={vouchers.length - 1}
           onShowAll={() => go({ kind: 'home' })}
+          {...afterVisit}
         />
       </main>
     );
@@ -319,6 +355,7 @@ export default function PlayPage() {
           }}
           onShow={(index) => go({ kind: 'voucher', index })}
           {...demo}
+          {...afterVisit}
         >
           {playAlert}
         </VouchersStage>
@@ -348,6 +385,7 @@ export default function PlayPage() {
           onPlay={() => void play(view)}
           onRevealed={() => setFinished(true)}
           {...(prizeAction === undefined ? {} : { prizeAction })}
+          {...(finished || playedBefore ? afterVisit : {})}
           {...((finished || playedBefore) &&
           vouchersAction !== undefined &&
           prizeAction === undefined
@@ -379,6 +417,7 @@ export default function PlayPage() {
           onPick={(box) => void play(view, box)}
           onOpened={() => setFinished(true)}
           {...(prizeAction === undefined ? {} : { prizeAction })}
+          {...(finished || playedBefore ? afterVisit : {})}
           {...((finished || playedBefore) &&
           vouchersAction !== undefined &&
           prizeAction === undefined
@@ -412,6 +451,7 @@ export default function PlayPage() {
         {...(phase === 'done' && vouchersAction !== undefined
           ? { footerAction: vouchersAction }
           : {})}
+        {...(phase === 'done' ? afterVisit : {})}
         {...demo}
       >
         {closedAlert}
