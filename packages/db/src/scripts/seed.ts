@@ -4,10 +4,10 @@
  * SEED_DEFAULT_PASSWORD — nothing is hard-coded. Refuses to run in production. Idempotent.
  */
 import { checkPasswordPolicy } from '@qbuzz/auth';
-import { eq } from 'drizzle-orm';
-import { createDatabase, createPool } from '../client.js';
+import { and, eq } from 'drizzle-orm';
+import { createDatabase, createPool, withContext } from '../client.js';
 import { requireEnv } from '../env.js';
-import { platformStaff, tenants, users } from '../schema/index.js';
+import { memberships, platformStaff, tenants, users } from '../schema/index.js';
 import {
   insertLocation,
   insertMembership,
@@ -73,6 +73,24 @@ try {
       role: 'cashier',
       locationIds: [pollachi.id],
     });
+  }
+
+  // Finance for Demo Cafe (Sprint 2): reads the rewards report, downloads it for the accounts and
+  // approves undo requests from the dashboard. Added on its own so older seeded databases get it too.
+  const cafe = (
+    await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, 'demo-cafe'))
+  )[0];
+  if (cafe !== undefined) {
+    const finance = await ensureUser('finance@demo-cafe.qbuzz.test', 'Kavitha Selvam');
+    const member = await withContext(db, { tenantId: cafe.id, userId: null }, (tx) =>
+      tx
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(and(eq(memberships.tenantId, cafe.id), eq(memberships.userId, finance))),
+    );
+    if (member.length === 0) {
+      await insertMembership(db, cafe.id, { userId: finance, role: 'finance', allLocations: true });
+    }
   }
 
   if (!(await tenantExists('demo-retail'))) {
