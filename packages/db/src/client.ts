@@ -13,10 +13,12 @@ export interface PoolOptions {
   applicationName?: string;
   /** Server-side statement timeout in milliseconds (protects the pool from runaway queries). */
   statementTimeoutMs?: number;
+  /** Told when the server closes an idle connection (restart, failover, admin command). */
+  onIdleError?: (error: Error) => void;
 }
 
 export function createPool(connectionString: string, options: PoolOptions = {}): pg.Pool {
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString,
     max: options.max ?? 10,
     application_name: options.applicationName ?? 'qbuzz',
@@ -24,6 +26,10 @@ export function createPool(connectionString: string, options: PoolOptions = {}):
     connectionTimeoutMillis: 5_000,
     statement_timeout: options.statementTimeoutMs ?? 15_000,
   });
+  // pg drops the broken connection and opens a new one on the next query. Without a listener,
+  // Node treats the pool's 'error' event as uncaught and stops the whole process.
+  pool.on('error', (error) => options.onIdleError?.(error));
+  return pool;
 }
 
 export function createDatabase(pool: pg.Pool): Database {
