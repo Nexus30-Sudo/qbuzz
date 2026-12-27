@@ -50,6 +50,13 @@
       "when": 1798306330641,
       "tag": "0006_vouchers_and_redemption",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798343234960,
+      "tag": "0007_voucher_cancel",
+      "breakpoints": true
     }
   ]
 }

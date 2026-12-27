@@ -10,7 +10,9 @@
  *   prize, code hash, expiry and branch of a voucher or redemption can never be edited, and it may
  *   delete none of these rows (revoked, plus a trigger).
  * - demo only, like outcomes: real-value vouchers wait for customer verification (GAP-01/02, R-14).
+ * - a cancelled voucher records who cancelled it, when and why (migration 0007); it stays on file.
  */
+import { VOUCHER_CANCEL_REASONS } from '@qbuzz/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -30,7 +32,7 @@ import { tenants, users } from './platform.js';
 import { locations } from './tenancy.js';
 
 /** "expired" is not stored: it is an issued voucher whose expires_at has passed. */
-export const ISSUED_REWARD_STATUSES = ['issued', 'redeemed'] as const;
+export const ISSUED_REWARD_STATUSES = ['issued', 'redeemed', 'cancelled'] as const;
 export const REDEMPTION_STATUSES = ['completed', 'voided'] as const;
 export const VOID_REQUEST_STATUSES = ['pending', 'approved', 'rejected'] as const;
 
@@ -55,6 +57,13 @@ export const issuedRewards = pgTable(
     /** First instant the voucher is no longer valid (midnight at the issuing branch). */
     expiresAt: tstz('expires_at').notNull(),
     redeemedAt: tstz('redeemed_at'),
+    /** Set together when the business cancels an unused voucher; never cleared. */
+    cancelledAt: tstz('cancelled_at'),
+    cancelledByUserId: uuid('cancelled_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    cancelReason: text('cancel_reason', { enum: VOUCHER_CANCEL_REASONS }),
+    cancelNote: text('cancel_note'),
     version: integer('version').notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -84,10 +93,28 @@ export const issuedRewards = pgTable(
       foreignColumns: [locations.tenantId, locations.id],
     }).onDelete('restrict'),
     index('issued_rewards_campaign_idx').on(t.tenantId, t.campaignId),
+    // Reports and lists read a branch's vouchers by the day they were won.
+    index('issued_rewards_location_created_idx').on(t.tenantId, t.issuedLocationId, t.createdAt),
     check('issued_rewards_status_check', sql.raw(`status in (${sqlList(ISSUED_REWARD_STATUSES)})`)),
     check(
       'issued_rewards_redeemed_check',
       sql.raw(`(status = 'redeemed') = (redeemed_at is not null)`),
+    ),
+    check(
+      'issued_rewards_cancelled_check',
+      sql.raw(
+        `(status = 'cancelled') = (cancelled_at is not null) and (status = 'cancelled') = (cancelled_by_user_id is not null) and (status = 'cancelled') = (cancel_reason is not null)`,
+      ),
+    ),
+    check(
+      'issued_rewards_cancel_reason_check',
+      sql.raw(`cancel_reason is null or cancel_reason in (${sqlList(VOUCHER_CANCEL_REASONS)})`),
+    ),
+    check(
+      'issued_rewards_cancel_note_check',
+      sql.raw(
+        `cancel_note is null or (cancel_reason is not null and char_length(cancel_note) between 1 and 300)`,
+      ),
     ),
     check('issued_rewards_code_hash_check', sql.raw(`octet_length(code_hash) = 32`)),
     check('issued_rewards_expiry_check', sql.raw(`expires_at > created_at`)),
@@ -134,6 +161,7 @@ export const redemptions = pgTable(
       foreignColumns: [locations.tenantId, locations.id],
     }).onDelete('restrict'),
     index('redemptions_location_idx').on(t.tenantId, t.locationId, t.id),
+    index('redemptions_location_created_idx').on(t.tenantId, t.locationId, t.createdAt),
     check('redemptions_status_check', sql.raw(`status in (${sqlList(REDEMPTION_STATUSES)})`)),
     check('redemptions_voided_check', sql.raw(`(status = 'voided') = (voided_at is not null)`)),
     check('redemptions_demo_only_check', sql.raw(`demo`)),

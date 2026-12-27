@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   can,
-  decodeCursor,
-  encodeCursor,
   type PageQuery,
   type Redemption,
   type VoidDecisionRequest,
@@ -27,6 +25,7 @@ import type { z } from 'zod';
 import { ProblemError, problem } from '../../common/problem.js';
 import { RequestContext } from '../../common/request-context.js';
 import { AuditService } from '../../core/audit.service.js';
+import { afterCursor, pageOf, type Page } from './paging.js';
 import { VoucherCodes } from './voucher-codes.js';
 import { voucherStatus } from './vouchers.service.js';
 
@@ -35,7 +34,6 @@ type VoidRequestBody = z.input<typeof VoidRequest>;
 type VoucherPreviewBody = z.input<typeof VoucherPreview>;
 type RedemptionRow = typeof redemptions.$inferSelect;
 type VoidRequestRow = typeof redemptionVoidRequests.$inferSelect;
-type Page<T> = { items: T[]; nextCursor: string | null };
 
 const requester = alias(users, 'requester');
 const decider = alias(users, 'decider');
@@ -48,22 +46,6 @@ function voucherNotFound(): ProblemError {
     'Not found',
     'No voucher matches this code. Check it with the customer and try again.',
   );
-}
-
-function afterCursor(cursor: string | undefined): string | undefined {
-  if (cursor === undefined) return undefined;
-  const id = decodeCursor(cursor);
-  if (id === null) throw problem.badRequest('invalid_cursor', 'The cursor is not valid.');
-  return id;
-}
-
-function pageOf<T>(items: T[], limit: number, idOf: (item: T) => string): Page<T> {
-  const page = items.slice(0, limit);
-  const last = page.at(-1);
-  return {
-    items: page,
-    nextCursor: items.length > limit && last !== undefined ? encodeCursor(idOf(last)) : null,
-  };
 }
 
 /**
@@ -123,6 +105,7 @@ export class RedemptionsService {
       issuedAt: reward.createdAt.toISOString(),
       expiresAt: reward.expiresAt.toISOString(),
       redeemed,
+      cancelled: reward.cancelledAt === null ? null : { at: reward.cancelledAt.toISOString() },
     };
   }
 
@@ -142,6 +125,12 @@ export class RedemptionsService {
     }
     if (status === 'expired') {
       throw problem.gone('voucher_expired', 'This voucher has expired, so it cannot be redeemed.');
+    }
+    if (status === 'cancelled') {
+      throw problem.gone(
+        'voucher_cancelled',
+        'The business cancelled this voucher, so it cannot be redeemed.',
+      );
     }
 
     const id = newId();
@@ -280,7 +269,11 @@ export class RedemptionsService {
   async listVoidRequests(query: VoidRequestListQuery): Promise<Page<VoidRequestBody>> {
     const tx = RequestContext.tx();
     const principal = RequestContext.tenant();
-    const conditions: SQL[] = [eq(redemptionVoidRequests.status, query.status)];
+    const conditions: SQL[] = [
+      query.status === 'decided'
+        ? inArray(redemptionVoidRequests.status, ['approved', 'rejected'])
+        : eq(redemptionVoidRequests.status, query.status),
+    ];
     if (query.locationId !== undefined) {
       if (!can(principal, 'redemption.void.approve', { locationId: query.locationId })) {
         throw problem.notFound('location');

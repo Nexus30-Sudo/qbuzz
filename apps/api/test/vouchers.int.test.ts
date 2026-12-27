@@ -33,6 +33,7 @@ interface Voucher {
   issuedAt: string;
   expiresAt: string;
   redeemedAt: string | null;
+  cancelledAt: string | null;
   demo: boolean;
 }
 interface RedemptionBody {
@@ -343,6 +344,7 @@ describe('checking and redeeming at the counter', () => {
         issuedAt: voucher.issuedAt,
         expiresAt: voucher.expiresAt,
         redeemed: null,
+        cancelled: null,
       });
     }
   });

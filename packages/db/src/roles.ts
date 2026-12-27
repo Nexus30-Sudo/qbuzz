@@ -20,7 +20,16 @@ export const APPEND_ONLY_TABLES = [
  * what a voucher is worth, where it was won and who redeemed it can never be edited.
  */
 export const KEPT_TABLE_UPDATABLE_COLUMNS = {
-  issued_rewards: ['redeemed_at', 'status', 'updated_at', 'version'],
+  issued_rewards: [
+    'cancel_note',
+    'cancel_reason',
+    'cancelled_at',
+    'cancelled_by_user_id',
+    'redeemed_at',
+    'status',
+    'updated_at',
+    'version',
+  ],
   redemptions: ['status', 'updated_at', 'voided_at'],
   redemption_void_requests: [
     'decided_at',

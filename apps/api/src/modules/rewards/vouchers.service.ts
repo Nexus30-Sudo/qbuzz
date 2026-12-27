@@ -17,7 +17,7 @@ export function voucherStatus(
   row: Pick<IssuedRewardRow, 'status' | 'expiresAt'>,
   now: Date,
 ): VoucherStatus {
-  if (row.status === 'redeemed') return 'redeemed';
+  if (row.status === 'redeemed' || row.status === 'cancelled') return row.status;
   return row.expiresAt <= now ? 'expired' : 'issued';
 }
 
@@ -153,6 +153,7 @@ export class VouchersService {
       issuedAt: row.createdAt.toISOString(),
       expiresAt: row.expiresAt.toISOString(),
       redeemedAt: row.redeemedAt?.toISOString() ?? null,
+      cancelledAt: row.cancelledAt?.toISOString() ?? null,
       demo: row.demo,
     };
   }
