@@ -39,6 +39,8 @@ export const locations = pgTable(
     region: text('region'),
     postalCode: text('postal_code'),
     countryCode: text('country_code'),
+    /** The branch's public review page (e.g. its Google review link), shown alike to every customer. */
+    reviewUrl: text('review_url'),
     status: text('status', { enum: ['active', 'archived'] })
       .notNull()
       .default('active'),
@@ -51,6 +53,12 @@ export const locations = pgTable(
     unique('locations_tenant_id_code_key').on(t.tenantId, t.code),
     check('locations_status_check', sql.raw(`status in ('active', 'archived')`)),
     check('locations_version_check', sql.raw(`version >= 1`)),
+    check(
+      'locations_review_url_check',
+      sql.raw(
+        `review_url is null or (review_url like 'https://%' and char_length(review_url) <= 500)`,
+      ),
+    ),
   ],
 );
 
