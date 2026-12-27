@@ -81,6 +81,10 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 | Spreadsheet formula injection | A prize name or note typed as `=HYPERLINK(...)` runs when finance opens the CSV | Any cell that starts with `=`, `+`, `-`, `@`, tab or CR is prefixed with an apostrophe; quotes doubled | ✅ unit tested |
 | Choosing the winning box | A script opens box after box, or many at once, hoping one holds a prize | The box is stored but never read by the draw; one outcome per session; the first valid call decides and later calls get the stored result | ✅ tested (8 taps at once on different boxes → one outcome, one voucher) |
 | Reading the result before playing | A customer inspects the page to see what the card or a box holds | The play view carries odds and labels only, never prize ids or a result; the result exists only after `/complete` | ✅ tested |
+| Review gating | Only happy customers are sent to the public review page | The link belongs to the branch, not to a rating or a prize; the play page carries it for every customer before and after playing; the feedback answer carries no link; no setting ties it to stars or results (D-041) | ✅ tested (the same link for a winner who gave 5 stars and a non-winner who gave 1). Remaining: the screens must show it the same way to everyone |
+| Fake or flooded feedback | Bots fill the inbox, or write about someone else's visit | Only for a played session, from the phone that played it; one per session (unique, row lock); per-IP limit 20 a minute; comment up to 500 characters | ✅ tested. Remaining: as with the daily limit, the device cookie is soft (R-14) |
+| Hiding complaints | Someone edits or deletes bad feedback | Append-only for the runtime role (no UPDATE, DELETE or TRUNCATE) plus triggers | ✅ tested |
+| Feedback that identifies a customer | The inbox shows who said what | No name, phone or e-mail asked or stored; the inbox shows branch, campaign, game and time; members limited to some branches see only those | ✅ tested. Remaining: comments are free text, so a customer may type personal details; retention and deletion rules for feedback come with the privacy work before real customers (DEP-06) |
 | Downloads leaking data | Someone exports reward data they should not see | Finance, owner and admin only; members limited to some branches get only those branches; never voucher codes; each download audited with its period | ✅ tested |
 
 ## Abuse cases for later phases (plan §10)
@@ -95,7 +99,7 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 | Forged purchase events / webhook replay | Signature verification, unique provider event ids, sandbox | 2–3 |
 | Image/file uploads | Type/size validation, malware scan, private storage, CDN for approved assets only | 1–2 |
 | Spam via forms | Rate limits, honeypot/bot checks, duplicate policy | 1 |
-| Review gating | Builder validator forbids conditioning review link | 1 |
+| Review gating | The review link is a branch setting shown to every customer alike; nothing can condition it (D-041) | 1 (server done) |
 | Account takeover of owners | MFA, session management, new-device alerts | 1 |
 | AI prompt injection / data leakage | Human approval, redaction, tenant isolation, output filtering | 4 |
 

@@ -2,6 +2,20 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-27 — Private feedback: server side (QB-115)
+
+**Summary:** The owner chose password-only sign-in for now (D-040, R-15 accepted), so the next item in the plan is
+the private feedback inbox. After playing, a customer can give stars, say whether they would recommend the place and
+leave a short comment, once per visit and without giving any details about themselves. Each branch can have a review
+link, shown to every customer alike. Owners and managers get a feedback inbox with filters and a summary. Rules in
+D-041. Screens next, as mockups for the owner first.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks |
+| Integration tests (real PostgreSQL) | 153 pass: api 128 (15 new), db 20, worker 5 |
+| OpenAPI | regenerated: 3 new routes, review link on branches and the play page |
+
 ## 2026-12-27 — Scratch & Win and Mystery Box screens built (owner approved the mockups)
 
 **Summary:** The owner approved the seven mockups ("Yes build"), so they are built. Customers scratch the card with a

@@ -77,7 +77,7 @@ started: asset uploads.
 ### EP06 Feedback and forms
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| QB-115 | Private feedback inbox (M09) | P1 | Ratings/NPS/comments by campaign/branch; neutral review link shown identically to all |
+| QB-115 | Private feedback inbox (M09) | P1 | Ratings/NPS/comments by campaign/branch; neutral review link shown identically to all. Server done (D-041); screens wait for mockup approval |
 | QB-116 | Form studio basics (M10) | P1 | Field types, validation, versioned submissions with schema snapshot, explicit separate consent, export, spam controls |
 
 ### EP07 Analytics and pilot
