@@ -160,3 +160,30 @@ button, stored results, closed campaigns, errors, axe) and 6 dashboard tests (se
 fallback, decimals). A browser run on production builds: the owner creates both games in the dashboard (picker,
 results, 60% reveal, 5 boxes, Royal Gold, phone preview) and customers scratch with drag strokes, use Reveal it all,
 reload, open a box and see their vouchers; the wheel still plays. Totals: 205 unit tests, 138 integration tests.
+
+## Sprint 3, part 2 — private feedback (27 Dec 2026)
+
+The owner chose password-only sign-in for now (D-040), so the next item in the plan is the private feedback inbox
+(QB-115, M09). Branch `feat/QB-115-feedback-inbox`, stacked on PR #5. Server first; the screens are mocked up for the
+owner before they are built (D-021).
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Feedback after a game | done (server) | Stars 1 to 5, an optional "would you recommend us" 0 to 10, an optional comment; only after playing, only from the phone that played, once per visit; no customer details (D-041) |
+| Review link per branch | done (server) | https only; on the play page for every customer alike, whatever they rated or won |
+| Feedback inbox and summary | done (server) | Newest first; filters for period, branch, campaign, stars and comments; branch-limited members see their branches only; average stars, count per star, recommend score, comments |
+| Customer and dashboard screens | done | Approved and built on 28 Dec (D-042): the card under every game's result, under the voucher and on Your vouchers; the dashboard Feedback section; the branch review link |
+
+**Tests added:** 15 API integration tests (the review link is set, cleared and must be https; feedback before playing
+is refused; one entry per visit, trimmed, and a retry gets what was stored; an empty comment stays empty; exact errors
+for stars, recommend and comment; only the phone that played may send it; the same review link for a winner who gave 5
+stars and a non-winner who gave 1; the inbox order, names, filters and paging; the summary maths; the period; a branch
+manager sees only their branch; roles without access get 403 and other businesses 404; stored feedback cannot be
+changed or deleted). The database guardrail tests now cover the new append-only table.
+
+**Screens (28 Dec):** 10 UI tests for the feedback card (stars first, then the optional questions; only what was
+answered is sent, trimmed; the thanks takes focus; a failed send keeps the answers; the comment limit; the same review
+link before and after, opened safely in a new tab; no link when the branch has none or it is not https; no axe
+problems; readable card colours) and 8 dashboard tests (filters, recommend shares that add up to 100, score and
+average labels). A browser journey on production builds covers the owner setting the review link, four phones in three
+styles (one offline at first), the inbox and its filters, and who sees the Feedback menu (`docs/design/feedback/`).

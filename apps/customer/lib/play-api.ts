@@ -1,4 +1,11 @@
-import type { PlayOutcome, PlaySession, PlayView, ProblemDetails } from '@qbuzz/contracts';
+import type {
+  CustomerFeedback,
+  FeedbackRequest,
+  PlayOutcome,
+  PlaySession,
+  PlayView,
+  ProblemDetails,
+} from '@qbuzz/contracts';
 
 /** A failed public play call, with the API's problem code (e.g. qr_code_inactive). */
 export class PlayError extends Error {
@@ -52,7 +59,25 @@ export const playApi = {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(choice === undefined ? {} : { choice }),
     }),
+  /** Private feedback on today's visit, once the game has been played. */
+  feedback: (code: string, sessionId: string, answers: FeedbackRequest) =>
+    call<CustomerFeedback>(`/q/${segment(code)}/sessions/${segment(sessionId)}/feedback`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(answers),
+    }),
 };
+
+/** What to tell a customer when their feedback could not be sent. */
+export function feedbackProblem(error: PlayError): string {
+  if (error.status === 0) return 'You seem to be offline. Check your connection, then send again.';
+  if (error.status === 429)
+    return 'Too many tries from this phone. Wait a minute, then send again.';
+  if (error.status === 404 || error.status === 410) {
+    return 'This page is out of date. Reload it, then send your feedback again.';
+  }
+  return 'We couldn’t send that. Please try again.';
+}
 
 export function toPlayError(error: unknown): PlayError {
   return error instanceof PlayError

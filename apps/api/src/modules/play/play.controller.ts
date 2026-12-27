@@ -56,6 +56,15 @@ export class PlayController {
     return this.play.complete(params.code, params.sessionId, this.readDevice(request), body.choice);
   }
 
+  @Route(routes.playFeedback)
+  feedback(
+    @Input('params') params: RouteParams<typeof routes.playFeedback>,
+    @Input('body') body: RouteBody<typeof routes.playFeedback>,
+    @Req() request: Request,
+  ): Promise<RouteResponse<typeof routes.playFeedback>> {
+    return this.play.feedback(params.code, params.sessionId, this.readDevice(request), body);
+  }
+
   private readDevice(request: Request): string | undefined {
     const cookies = request.cookies as Record<string, unknown> | undefined;
     const value = cookies?.[deviceCookieName(this.config.cookieSecure)];

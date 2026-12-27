@@ -77,7 +77,7 @@ started: asset uploads.
 ### EP06 Feedback and forms
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| QB-115 | Private feedback inbox (M09) | P1 | Ratings/NPS/comments by campaign/branch; neutral review link shown identically to all |
+| QB-115 | Private feedback inbox (M09) | P1 | Ratings/NPS/comments by campaign/branch; neutral review link shown identically to all. Done (D-041, D-042), in PR #6 |
 | QB-116 | Form studio basics (M10) | P1 | Field types, validation, versioned submissions with schema snapshot, explicit separate consent, export, spam controls |
 
 ### EP07 Analytics and pilot
@@ -89,7 +89,7 @@ started: asset uploads.
 ### Security and platform hardening (Phase 1 gate items)
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| QB-119 | MFA (TOTP) for owners/admins/finance/platform staff | P0 | Enrolment with recovery codes; step-up on sign-in; sessions record `mfa_verified_at`; privileged routes require it |
+| QB-119 | MFA (TOTP) for owners/admins/finance/platform staff | P0 | Enrolment with recovery codes; step-up on sign-in; sessions record `mfa_verified_at`; privileged routes require it *Not now: the owner chose password-only sign-in (D-040).* |
 | QB-120 | E-mail adapter + invitation e-mails | P1 | Provider-agnostic SMTP adapter via outbox; Mailpit locally; provider chosen by owner |
 | QB-121 | Distributed rate limiting (Redis) before public endpoints | P0 | Limits shared across instances; per-IP and per-session buckets on public routes |
 | QB-122 | Nonce-based CSP for web apps | P1 | No `'unsafe-inline'` scripts in production |
@@ -127,6 +127,6 @@ AI studio (M18), agency and white label (M19), custom domains, advanced analytic
 | TD-03 | In-memory rate limiting (per instance) | No Redis in Phase 0 | QB-121 before public endpoints |
 | TD-04 | ESLint 9 (deprecated) | jsx-a11y plugin not yet on ESLint 10 | Upgrade when supported |
 | TD-05 | GitHub Actions pinned by tag, not SHA | SHAs not resolvable offline | Pin SHAs once repo exists (Dependabot keeps them fresh) |
-| TD-06 | No MFA yet for privileged roles | Phase 1 scope | QB-119 — **must ship before any real tenant uses the platform** |
+| TD-06 | No MFA yet for privileged roles | The owner chose password-only sign-in for now (D-040) | QB-119, when the owner asks for it; risk accepted (R-15) |
 | TD-07 | Client-rendered dashboard pages | Fast to build; fine for authenticated SaaS | Revisit for performance budgets in Phase 1 |
 | TD-08 | Docker images not yet written/tested | No Docker daemon in the build sandbox; hosting undecided | QB-020 |

@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { CampaignAppearance } from './campaigns.js';
 import { Timestamp, Uuid } from './common.js';
+import { CustomerFeedback } from './feedback.js';
 import { CustomerVoucher } from './vouchers.js';
 
 /** 128-bit codes, base64url without padding (22 characters). */
@@ -67,6 +68,8 @@ export const PlaySession = z
     /** Local calendar date at the location; one session per device per campaign per day. */
     playDate: z.iso.date(),
     outcome: PlayOutcome.nullable(),
+    /** The customer's private feedback on this visit, once given. */
+    feedback: CustomerFeedback.nullable(),
   })
   .meta({ id: 'PlaySession' });
 export type PlaySession = z.infer<typeof PlaySession>;
@@ -75,7 +78,15 @@ export const PlayView = z
   .object({
     business: z.object({ name: z.string() }),
     /** The branch whose QR code was scanned; dates on vouchers are shown in its time zone. */
-    location: z.object({ name: z.string(), timeZone: z.string() }),
+    location: z.object({
+      name: z.string(),
+      timeZone: z.string(),
+      /**
+       * The branch's public review page, offered alike to every customer: it never depends on
+       * their rating, their result or their prize. null when the business has not set one.
+       */
+      reviewUrl: z.string().nullable(),
+    }),
     campaign: z.object({
       name: z.string(),
       availability: CampaignAvailability,

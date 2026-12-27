@@ -48,6 +48,8 @@ export interface ScratchStageProps {
   children?: ReactNode;
   /** An extra button beside Chances & rules, e.g. "Your vouchers". */
   footerAction?: { label: string; onClick: () => void };
+  /** Shown under the result, above Chances & rules: the visit feedback. */
+  after?: ReactNode;
   frame?: 'page' | 'phone';
 }
 
@@ -71,6 +73,7 @@ export function ScratchStage({
   notice,
   children,
   footerAction,
+  after,
   frame = 'page',
 }: ScratchStageProps) {
   const { style, brand, effects } = appearance;
@@ -257,6 +260,7 @@ export function ScratchStage({
             {result.note}
           </p>
         ) : null}
+        {after === undefined ? null : <div className="mt-3">{after}</div>}
         <GameFooter
           stage={stage}
           freeToday={canPlay && !revealed && result === null ? copy.freeToday : null}

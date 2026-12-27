@@ -24,6 +24,14 @@ import {
 } from './campaigns.js';
 import type { PlatformPermission, TenantPermission } from './authz.js';
 import { PageQuery, pageOf, TenantParams, Uuid } from './common.js';
+import {
+  CustomerFeedback,
+  FeedbackEntry,
+  FeedbackListQuery,
+  FeedbackRequest,
+  FeedbackSummary,
+  FeedbackSummaryQuery,
+} from './feedback.js';
 import { HealthResponse } from './health.js';
 import {
   PlayCodeParams,
@@ -911,6 +919,57 @@ export const routes = {
     body: RewardsExportRequest,
     successStatus: 200,
     response: pageOf(TenantVoucher),
+    errors: [401, 403, 404, 422],
+  }),
+  playFeedback: defineRoute({
+    id: 'play.feedback',
+    method: 'POST',
+    path: '/v1/public/q/{code}/sessions/{sessionId}/feedback',
+    summary: 'Rate this visit, privately',
+    description:
+      'After the game: 1 to 5 stars, an optional 0 to 10 "would you recommend us" and an optional comment, seen only by the business. One per session: a retry gets what was stored. It never changes the result or the prize, and the branch review link in the play view is the same whatever is said here. 409 play_first before the game is played.',
+    tags: ['Public play'],
+    auth: 'public',
+    idempotency: 'natural',
+    rateLimit: { limit: 20, ttlSeconds: 60 },
+    params: PlaySessionParams,
+    body: FeedbackRequest,
+    successStatus: 200,
+    response: CustomerFeedback,
+    errors: [400, 404, 409, 410, 422, 429],
+  }),
+  feedbackList: defineRoute({
+    id: 'feedback.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/feedback',
+    summary: 'Private feedback, newest first',
+    description:
+      'Filter by period (default the last 30 days), branch, campaign, stars, or only entries with a comment. Members limited to some branches see feedback from those branches only. Nothing identifies the customer.',
+    tags: ['Feedback'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'feedback.read',
+    params: TenantParams,
+    query: FeedbackListQuery,
+    successStatus: 200,
+    response: pageOf(FeedbackEntry),
+    errors: [401, 403, 404, 422],
+  }),
+  feedbackSummary: defineRoute({
+    id: 'feedback.summary',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/feedback/summary',
+    summary: 'Feedback at a glance: average stars, how many of each, net promoter score',
+    description:
+      'Over the same filters as the list (period, branch, campaign). Members limited to some branches see those branches only.',
+    tags: ['Feedback'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'feedback.read',
+    params: TenantParams,
+    query: FeedbackSummaryQuery,
+    successStatus: 200,
+    response: FeedbackSummary,
     errors: [401, 403, 404, 422],
   }),
 } as const satisfies Record<string, RouteDefinition>;

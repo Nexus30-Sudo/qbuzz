@@ -38,6 +38,13 @@ stock never oversold), and one `/complete` call finishes every game (D-037, D-03
 approved the seven screens and they are built (D-039): scratching the card or Reveal it all, picking and opening a box,
 the game picker and each game's settings, in all seven styles (`@qbuzz/ui/games`).
 
+Sprint 3, part 2 is stacked on PR #5 (PR #6, branch `feat/QB-115-feedback-inbox`): private feedback after a game
+(stars, an optional 0 to 10 "would you recommend us" and an optional comment; once per visit, from the phone that
+played, no customer details, never editable), a public review link per branch that every customer sees alike, and a
+feedback inbox with a summary for the dashboard (D-041). The owner approved the five mockups and the screens are built (D-042): the card under every
+game's result, under the voucher and on Your vouchers, the dashboard Feedback section, and the review link on the
+branch edit form. Sign-in stays password only for now (D-040).
+
 ## Where things are
 
 - Rules for agents: `AGENTS.md`. Baseline spec: `docs/product/master-development-plan.md`.
@@ -88,7 +95,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 
 ## Known limitations (honest list)
 
-- No MFA yet (QB-119) — do not onboard real businesses before it ships.
+- Sign-in is password only (no authenticator codes): the owner's choice for now (D-040, R-15). MFA is QB-119 when wanted.
 - Rate limiting is per process (TD-03); web CSP allows inline scripts (TD-02).
 - Invitation links are copied manually (no e-mail provider yet).
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
@@ -108,15 +115,18 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
   open campaigns at the billing counter; the code options will limit by phone number or e-mail.
 - No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
 - The agency portal is a shell (Phase 4).
+- Feedback comments are free text, so a customer could type personal details; how long feedback is kept, and deleting
+  it on request, come with the privacy work before real customers (DEP-06). Feedback from demo campaigns is not marked
+  as practice in the inbox.
 - Wheel sound and vibration were checked in code and headless Chrome, not yet on real phones.
 
 ## Next tasks (in order)
 
-1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption) and
-   PR #5 (Scratch & Win and Mystery Box, server); fix anything the reviews find.
-2. Merge PR #1, then #2, #3, #4 and #5 in order (GitHub retargets each to the branch below once that one is merged and
-   deleted).
+1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption),
+   PR #5 (Scratch & Win and Mystery Box) and PR #6 (private feedback); fix anything the reviews find.
+2. Merge PR #1, then #2, #3, #4, #5 and #6 in order (GitHub retargets each to the branch below once that one is merged
+   and deleted).
 3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
 4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
-5. Then QB-111 (budget ledger, reservations), MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.
+5. Then QB-111 (budget ledger, reservations), Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).

@@ -28,6 +28,11 @@ export class Device {
     return this.write(`/v1/public/q/${code}/sessions/${sessionId}/complete`, CUSTOMER_ORIGIN, body);
   }
 
+  /** Private feedback on the visit, once the game has been played. */
+  feedback(code: string, sessionId: string, body: object): request.Test {
+    return this.write(`/v1/public/q/${code}/sessions/${sessionId}/feedback`, CUSTOMER_ORIGIN, body);
+  }
+
   private write(path: string, origin: string, body?: object): request.Test {
     let call = request(this.server).post(path).set('Origin', origin);
     if (this.cookie !== undefined) call = call.set('Cookie', this.cookie);

@@ -20,6 +20,7 @@ Updated: 27 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | R-12 | **Infrastructure cost overrun** once hosting is chosen. | L | M | No paid resources without approval; cost estimate per environment before provisioning. | Owner | Open |
 | R-13 | **Dependency churn** (very new majors: Next 16, NestJS 12, Vitest 5, TS 6). | M | L | Pinned versions via pnpm catalog, Dependabot, CI on every PR. | Eng | Open |
 | R-14 | **Daily play limit is per device cookie**, so clearing cookies gives another spin. | M | L (demo) / M (real prizes in open mode) | Per-IP limits now. The owner chose to allow real prizes in open mode for QR codes at the billing counter, where staff see who plays (D-034); a campaign can instead ask for a WhatsApp, SMS or e-mail code (one spin per number or address). Each voucher works once, only at the business's counters, and a shared code can be cancelled. Prize stock limits still apply. | Owner + Tech lead | Open (owner accepted for open mode) |
+| R-15 | **Password-only sign-in** for owners, admins and finance (no authenticator codes): a stolen or guessed password gives full access to that business's dashboard. | L | H | 12-character minimum, argon2id, lockout with back-off, per-address limits, audit log of sign-ins and changes; revisit MFA (QB-119) before large or many real businesses. | Owner | Accepted (D-040) |
 
 ## Assumptions (to confirm)
 

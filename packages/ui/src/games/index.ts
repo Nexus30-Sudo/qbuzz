@@ -23,3 +23,10 @@ export {
   type ResultFace,
   type ScratchTheme,
 } from './themes';
+export {
+  FEEDBACK_COMMENT_LIMIT,
+  RATING_WORDS,
+  VisitFeedback,
+  type FeedbackAnswers,
+  type VisitFeedbackProps,
+} from './visit-feedback';

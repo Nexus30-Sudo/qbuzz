@@ -18,6 +18,8 @@ import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { CampaignsController } from './modules/campaigns/campaigns.controller.js';
 import { CampaignsService } from './modules/campaigns/campaigns.service.js';
+import { FeedbackController } from './modules/feedback/feedback.controller.js';
+import { FeedbackService } from './modules/feedback/feedback.service.js';
 import { QrCodesService } from './modules/campaigns/qr-codes.service.js';
 import { HealthController } from './modules/health.controller.js';
 import { OpenApiController } from './modules/openapi.controller.js';
@@ -81,6 +83,7 @@ export class AppModule {
         PlayController,
         RedemptionsController,
         RewardsController,
+        FeedbackController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -103,6 +106,7 @@ export class AppModule {
         VouchersService,
         RedemptionsService,
         RewardsService,
+        FeedbackService,
         { provide: APP_FILTER, useClass: ProblemFilter },
         // Guards run in this order: rate limit first, then authentication/authorisation.
         { provide: APP_GUARD, useClass: ThrottlerGuard },

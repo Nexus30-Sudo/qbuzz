@@ -4,6 +4,8 @@ import {
   PublicResult,
   PublicSlice,
   type CampaignAvailability,
+  type CustomerFeedback,
+  type FeedbackRequest,
   type PlayOutcome,
   type PlaySession,
   type PlayView,
@@ -13,6 +15,7 @@ import {
   applyContext,
   campaignPrizes,
   campaigns,
+  feedbackEntries,
   gameOutcomes,
   gameSessions,
   locations,
@@ -33,6 +36,17 @@ import { VouchersService, type IssuedRewardRow } from '../rewards/vouchers.servi
 type PlayViewBody = z.input<typeof PlayView>;
 type PlaySessionBody = z.input<typeof PlaySession>;
 type PlayOutcomeBody = z.input<typeof PlayOutcome>;
+type CustomerFeedbackBody = z.input<typeof CustomerFeedback>;
+type FeedbackRow = typeof feedbackEntries.$inferSelect;
+
+function toFeedback(row: FeedbackRow): CustomerFeedbackBody {
+  return {
+    rating: row.rating,
+    recommend: row.recommend,
+    comment: row.comment,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
 type CampaignRow = typeof campaigns.$inferSelect;
 type SessionRow = typeof gameSessions.$inferSelect;
 
@@ -169,7 +183,8 @@ export class PlayService {
 
     return {
       business: { name: resolved.tenantName },
-      location: { name: location.name, timeZone: location.timezone },
+      // Offered alike to every customer: never tied to their rating, result or prize (M09).
+      location: { name: location.name, timeZone: location.timezone, reviewUrl: location.reviewUrl },
       campaign: {
         name: campaign.name,
         availability: availabilityOf(campaign, now),
@@ -355,6 +370,71 @@ export class PlayService {
     return this.toOutcome(outcome, voucher, now);
   }
 
+  /**
+   * Private feedback on a visit, once the game has been played: never before, so it cannot change
+   * the result, and never tied to the prize. One per session; a retry gets what was stored.
+   */
+  async feedback(
+    code: string,
+    sessionId: string,
+    deviceToken: string | undefined,
+    input: FeedbackRequest,
+  ): Promise<CustomerFeedbackBody> {
+    const device = this.requireDevice(deviceToken);
+    const tx = RequestContext.tx();
+    const { tenantId, campaign } = await this.resolve(tx, code);
+    // Locked, so two taps on Send store one entry.
+    const session = (
+      await tx
+        .select()
+        .from(gameSessions)
+        .where(
+          and(
+            eq(gameSessions.tenantId, tenantId),
+            eq(gameSessions.id, sessionId),
+            eq(gameSessions.campaignId, campaign.id),
+            eq(gameSessions.deviceHash, device),
+          ),
+        )
+        .limit(1)
+        .for('update')
+    )[0];
+    if (session === undefined) throw problem.notFound('session');
+
+    const stored = await this.findFeedback(tx, tenantId, session.id);
+    if (stored !== undefined) return toFeedback(stored);
+    if (session.status !== 'completed') {
+      throw problem.conflict('play_first', 'Play the game first, then tell us how your visit was.');
+    }
+    const [row] = await tx
+      .insert(feedbackEntries)
+      .values({
+        id: newId(),
+        tenantId,
+        sessionId: session.id,
+        campaignId: campaign.id,
+        locationId: session.locationId,
+        rating: input.rating,
+        recommend: input.recommend ?? null,
+        comment: input.comment === undefined || input.comment === '' ? null : input.comment,
+      })
+      .returning();
+    if (row === undefined) throw new Error('Feedback insert returned no row');
+    return toFeedback(row);
+  }
+
+  private async findFeedback(tx: Transaction, tenantId: string, sessionId: string) {
+    return (
+      await tx
+        .select()
+        .from(feedbackEntries)
+        .where(
+          and(eq(feedbackEntries.tenantId, tenantId), eq(feedbackEntries.sessionId, sessionId)),
+        )
+        .limit(1)
+    )[0];
+  }
+
   private requireDevice(deviceToken: string | undefined): Buffer {
     if (deviceToken === undefined) {
       throw problem.badRequest(
@@ -420,11 +500,13 @@ export class PlayService {
 
   private async sessionView(tx: Transaction, session: SessionRow): Promise<PlaySessionBody> {
     const outcome = await this.findOutcome(tx, session.tenantId, session.id);
+    const feedback = await this.findFeedback(tx, session.tenantId, session.id);
     return {
       sessionId: session.id,
       status: session.status,
       playDate: session.playDate,
       outcome: outcome === undefined ? null : await this.outcomeView(tx, outcome),
+      feedback: feedback === undefined ? null : toFeedback(feedback),
     };
   }
 

@@ -50,6 +50,8 @@ export interface RewardStageProps extends SharedProps {
   otherVouchers?: number;
   onShowAll?: () => void;
   onBack?: () => void;
+  /** Shown under the voucher, above Chances & rules: the visit feedback. */
+  after?: ReactNode;
 }
 
 /** One voucher in the campaign's style: "You won" after a win, or opened from the list. */
@@ -66,6 +68,7 @@ export function RewardStage({
   otherVouchers = 0,
   onShowAll,
   onBack,
+  after,
   focusHeading,
   frame,
   now,
@@ -176,6 +179,8 @@ export function RewardStage({
         </p>
       ) : null}
 
+      {after === undefined ? null : <div className="mt-6">{after}</div>}
+
       <div className="mt-auto flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 pt-6">
         {otherVouchers > 0 && onShowAll !== undefined ? (
           <button
@@ -214,6 +219,8 @@ export interface VouchersStageProps extends SharedProps {
   notice?: string;
   /** Alerts shown above the Spin button (errors). */
   children?: ReactNode;
+  /** Shown under the vouchers, above Chances & rules: the visit feedback. */
+  after?: ReactNode;
 }
 
 /** Coming back another day: today's spin and every voucher this phone has won here. */
@@ -231,6 +238,7 @@ export function VouchersStage({
   onShow,
   notice,
   children,
+  after,
   focusHeading,
   frame,
   now,
@@ -327,6 +335,8 @@ export function VouchersStage({
         Codes show only while a voucher can still be used. A used, expired or cancelled voucher
         stays here as a record.
       </p>
+
+      {after === undefined ? null : <div className="mt-6">{after}</div>}
 
       <div className="mt-auto flex justify-center pt-6">
         <button

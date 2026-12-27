@@ -265,12 +265,16 @@ describe('issuing vouchers', () => {
     // Codes must never sit in a shared cache.
     expect(reloadedResponse.headers['cache-control']).toBe('no-store');
     const reloaded = reloadedResponse.body as {
-      location: { name: string; timeZone: string };
+      location: { name: string; timeZone: string; reviewUrl: string | null };
       play: { outcome: { voucher: Voucher } };
       vouchers: Voucher[];
     };
     // Dates on the voucher are shown in the branch's time zone.
-    expect(reloaded.location).toEqual({ name: 'Alpha One', timeZone: 'Asia/Kolkata' });
+    expect(reloaded.location).toEqual({
+      name: 'Alpha One',
+      timeZone: 'Asia/Kolkata',
+      reviewUrl: null,
+    });
     expect(reloaded.play.outcome.voucher).toEqual(voucher);
     expect(reloaded.vouchers).toEqual([voucher]);
 

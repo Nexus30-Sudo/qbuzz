@@ -40,6 +40,7 @@ export function toLocation(row: typeof locations.$inferSelect): In<typeof Locati
       postalCode: row.postalCode,
       countryCode: row.countryCode,
     },
+    reviewUrl: row.reviewUrl,
     status: row.status,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
