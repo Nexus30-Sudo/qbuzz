@@ -8,6 +8,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useCounter } from '../lib/counter';
 import { firstName, initials } from '../lib/format';
+import { isAppleMobile, useInstall } from '../lib/install';
+import { InstallSheet } from './install-sheet';
 
 export interface ReadyCounter {
   membership: MembershipSummary;
@@ -61,6 +63,9 @@ function AccountMenu({ userName, canChange }: { userName: string; canChange: boo
   const { changeBranch } = useCounter();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const [appleMobile, setAppleMobile] = useState(false);
+  const { installed } = useInstall();
   const menuId = useId();
   return (
     <div className="relative">
@@ -83,7 +88,7 @@ function AccountMenu({ userName, canChange }: { userName: string; canChange: boo
       {open ? (
         <div
           id={menuId}
-          className="absolute top-12 right-0 z-20 flex w-48 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-lg"
+          className="absolute top-12 right-0 z-20 flex w-56 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-lg"
         >
           {canChange ? (
             <button
@@ -97,6 +102,23 @@ function AccountMenu({ userName, canChange }: { userName: string; canChange: boo
               Change branch
             </button>
           ) : null}
+          {installed ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setAppleMobile(isAppleMobile());
+                setInstallOpen(true);
+              }}
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-ink hover:bg-surface-sunken"
+            >
+              <Icon
+                d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 7v7m0 0 3-3m-3 3-3-3"
+                size={18}
+              />
+              Install on this phone
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void signOut().then(() => router.replace('/sign-in'))}
@@ -106,6 +128,11 @@ function AccountMenu({ userName, canChange }: { userName: string; canChange: boo
           </button>
         </div>
       ) : null}
+      <InstallSheet
+        open={installOpen}
+        appleMobile={appleMobile}
+        onClose={() => setInstallOpen(false)}
+      />
     </div>
   );
 }
