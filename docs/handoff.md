@@ -33,10 +33,10 @@ or a WhatsApp, SMS or e-mail code, with open allowed for real prizes (D-034). Th
 the owner then set it aside for now (D-036).
 
 Sprint 3 is stacked on PR #4 (PR #5, branch `feat/QB-114-scratch-and-mystery-box`): Scratch & Win (G02) and Mystery Box
-(G04) work on the server like the wheel (settings checked on save, odds without prize ids, one decision, a voucher with
-every win, stock never oversold), and one `/complete` call finishes every game (D-037, D-038, ADR 0011 amendment). Their
-customer and dashboard screens are mocked up on the canvas, waiting for approval; until then their customer page says
-"This game opens soon" and they can be created through the API only.
+(G04) work like the wheel (settings checked on save, odds without prize ids, one decision, a voucher with every win,
+stock never oversold), and one `/complete` call finishes every game (D-037, D-038, ADR 0011 amendment). The owner
+approved the seven screens and they are built (D-039): scratching the card or Reveal it all, picking and opening a box,
+the game picker and each game's settings, in all seven styles (`@qbuzz/ui/games`).
 
 ## Where things are
 
@@ -65,7 +65,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 | Background work | Register an idempotent handler in `apps/worker/src/handlers.ts` |
 | New game | `packages/games/src/<type>/definition.ts` implementing `GameDefinition` (`choiceCount` if the customer picks); register in `createGameRegistry()`; add the type to `GAME_TYPES` (check-constraint migration), `GameType` and the unions in `packages/contracts/src/campaigns.ts` and `play.ts`, and to `apps/api/src/modules/campaigns/game-setup.ts` |
 | UI | `@qbuzz/ui` components; `useSession()`/`useResource()`; `api` client from `lib/api.ts` |
-| Customer game screen | `PlayStage` and `SpinWheel` from `@qbuzz/ui/spin-wheel`; styles in `themes.ts`, resolved with `wheelThemeFor()`/`stageThemeFor()` (add a style = theme entry + check-constraint migration + design review) |
+| Customer game screen | `PlayStage` and `SpinWheel` from `@qbuzz/ui/spin-wheel`; `ScratchStage` and `BoxStage` from `@qbuzz/ui/games` (card and box colours in `games/themes.ts`); page styles in `themes.ts`, resolved with `wheelThemeFor()`/`stageThemeFor()` (add a style = theme entry + card and box colours + check-constraint migration + design review); words per game in `GAME_COPY` |
 | New UI | Mock it up in the design canvas and get the owner's approval before building (D-021) |
 | Tests | `startHarness()` + `seedWorld()` in `apps/api/test/helpers/harness.ts`; `createTestDatabase()` for DB tests |
 
@@ -76,15 +76,14 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 2. Trademark/domain check for "QBUZZ" (R-01).
 3. Hosting (DEP-02): the owner said "not yet" on 27 Dec (D-035). It blocks testing on real phones, installing the
    counter, Dockerfiles/staging (QB-020), backups and monitoring.
-4. Approve the Scratch & Win and Mystery Box mockups (customer screens, game picker and settings; QB-114).
-5. Set aside for now (D-036): how customers join a campaign and going live with real prizes (D-034, QB-129/QB-130).
+4. Set aside for now (D-036): how customers join a campaign and going live with real prizes (D-034, QB-129/QB-130).
    When it resumes, the code options need accounts: WhatsApp Business (Meta), DLT registration for SMS, an e-mail
    service (GAP-01, DEP-03).
-6. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04; engineering's default is D-028),
+5. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04; engineering's default is D-028),
    retention periods (GAP-05), device matrix (GAP-07), session lifetimes (D-018), CI trigger policy (D-019), voucher
    defaults (D-026: 30 days, any branch) and demo vouchers (D-027).
-7. Legal review plan for promotional games and DPDP (DEP-06).
-8. Branch protection: needs a paid GitHub plan for a private repo; if available, the owner sets it with the settings in
+6. Legal review plan for promotional games and DPDP (DEP-06).
+7. Branch protection: needs a paid GitHub plan for a private repo; if available, the owner sets it with the settings in
    `CONTRIBUTING.md`, otherwise the PR convention stays (R-11).
 
 ## Known limitations (honest list)
@@ -97,8 +96,9 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
   not offer it for private repositories (needs Pro, Team or Enterprise). `main` is protected by convention only (R-11).
 - Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). Real prizes are set
   aside for now (D-036).
-- Scratch & Win and Mystery Box have no screens yet: they are created through the API only and their customer page
-  says "This game opens soon" until the mockups are approved and built.
+- Scratching was tested with mouse strokes in headless Chrome, not yet with fingers on real phones (needs hosting).
+- A business cannot upload its own picture for the scratch card yet: the card follows the campaign's style (needs
+  file storage once hosted).
 - No APK. The counter installs from the browser, and only from an https address, so not until it is hosted (D-033).
 - The CSV downloads are built in the browser from pages of 500 rows (up to 100,000 rows a file); very large exports
   would move to the worker later.
@@ -116,9 +116,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
    PR #5 (Scratch & Win and Mystery Box, server); fix anything the reviews find.
 2. Merge PR #1, then #2, #3, #4 and #5 in order (GitHub retargets each to the branch below once that one is merged and
    deleted).
-3. Once the owner approves the new game mockups: build the Scratch & Win and Mystery Box customer screens, the game
-   picker and their settings in the dashboard (QB-114).
-4. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
+3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
-5. Once hosted: try the counter on real phones (Android and iPhone camera scan, installing) before a pilot.
-6. Then QB-111 (budget ledger, reservations), MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.
+4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
+5. Then QB-111 (budget ledger, reservations), MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.

@@ -142,8 +142,8 @@ Server first; the customer and dashboard screens are mocked up for the owner bef
 | Saving the games | done (server) | Each game's settings under its own name, checked with errors at the exact field; a draft keeps its game (D-037) |
 | Playing the games | done (server) | One `/complete` call for every game; Mystery Box sends the box opened, which never changes the result; the first tap decides (D-038) |
 | Vouchers and stock | done (server) | Same as the wheel: a voucher with every win, stock never oversold |
-| Customer screens | **waiting for approval** | Mockup sent 27 Dec. Until they are built, these campaigns show "This game opens soon" |
-| Dashboard game picker and settings | **waiting for approval** | Mockup sent 27 Dec. The campaign page already lists either game's results and names the game |
+| Customer screens | done | Approved ("Yes build", D-039) and built: scratch with a finger or Reveal it all, the card clears at the campaign's share; pick a box, it opens with the result; all seven styles; screens in `docs/design/games/` |
+| Dashboard game picker and settings | done | One page: choose the game, then its results, when the card clears or how many boxes, and look and feel; the style page and phone preview work for every game |
 | Fix: closed idle database connections | done | A connection closed by the server no longer stops the API or worker (found by the tests) |
 
 **Tests added:** 11 API integration tests (both games saved with their prizes and defaults; exact errors for odds,
@@ -152,4 +152,11 @@ odds and labels but never prize ids; one decision, a voucher and the same answer
 refuse a box; Mystery Box needs a box on offer and keeps the first; 8 taps at once on different boxes → one outcome,
 one voucher, stock taken once; 10 phones for the last prize → one winner), 11 game unit tests and 1 database test (the
 pool survives a closed connection). A browser run on production builds checked the wheel through `/complete`, the
-holding notice and the dashboard campaign pages. Totals: 182 unit tests, 138 integration tests.
+holding notice and the dashboard campaign pages.
+
+**Screens (after approval):** 17 UI tests (scratch grid maths; card, cover label and badge readable in every style
+and with very light or dark brand colours; box layout; both stages: first touch asks once, Reveal it all, voucher
+button, stored results, closed campaigns, errors, axe) and 6 dashboard tests (setup sent to the API for each game,
+fallback, decimals). A browser run on production builds: the owner creates both games in the dashboard (picker,
+results, 60% reveal, 5 boxes, Royal Gold, phone preview) and customers scratch with drag strokes, use Reveal it all,
+reload, open a box and see their vouchers; the wheel still plays. Totals: 205 unit tests, 138 integration tests.
