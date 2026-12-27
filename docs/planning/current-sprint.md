@@ -74,3 +74,57 @@ colours stored, shown and kept; brand colours required and checked; shine stored
 slice, odd slice counts, brand colours as a property test over random colour sets, wheel geometry for both pointer
 positions, the customer stage, confetti, the wheel reporting its stop exactly once, the PUT client). Totals: 132 unit
 tests, 96 integration tests.
+
+## Sprint 2, part 1 — vouchers and staff redemption (started 26 Dec 2026)
+
+**Goal from the plan:** "harden transaction and staff redemption before additional game modules". The owner asked
+engineering to choose the next step. Branch `feat/QB-112-vouchers-and-redemption`, stacked on PR #3.
+
+Server first; every new screen (customer voucher, cashier redeem, approvals) is mocked up for the owner before it is
+built. Campaigns stay in demo mode: real-value public prizes need customer verification by OTP, which waits on the
+owner's choice of SMS/e-mail provider (R-07, R-14, GAP-01/02).
+
+| Story | Status | Notes |
+| --- | --- | --- |
+| QB-112 Issue a voucher on every win | done (server, demo scope) | One per win, in the spin transaction; code derived from a server key, only a keyed hash stored; valid to midnight at the branch 30 days on; shown again after reloads and on later days (ADR 0015) |
+| QB-113 Staff check, redeem, undo | done (server) | Branch in the path; check (minimal preview), redeem exactly once, branch history, undo requests approved by a manager; an approved undo gives the voucher back; audited |
+| Voucher and counter screens | done | Approved by the owner (D-030) and built: customer voucher and "Your vouchers"; staff app "QBUZZ Counter" with camera scan (browser reader or jsQR), typed codes, redeem, undo, history and managers' undo requests. Screens in `docs/design/vouchers/` |
+| QB-113 rest: cancel, report, downloads | done (part 2) | See below |
+| Real-value vouchers | **waiting on screens** | Owner decided (D-034): campaigns choose open (no details) or a WhatsApp, SMS or e-mail code, and open is allowed for real prizes. Mockup sent; code options need providers (QB-129, QB-130) |
+
+**Tests added:** 17 API integration tests (voucher on every win and none on a blank slice; same voucher after retry,
+reload and on another day, to that phone only; code never stored or sent in events; preview however the code is typed;
+redeem exactly once with replay; 8 simultaneous redeems → 1 success; any branch; branch scope, other businesses and
+other apps refused; unknown and archived branches; unknown, malformed and expired codes; branch history by page; the
+runtime role cannot edit or delete records; undo asked, approved and voucher back; manager's own undo; rejected undo;
+approvals limited to the approver's branches, finance anywhere), 2 database guardrail tests, 4 contract tests and 6
+unit tests for the codes. Screens: 10 UI tests (ticket, list and both voucher screens, a QR code our scanner reads back,
+readable colours in every style) and 9 staff-app tests (code box, dates, undo reasons). Totals: 161 unit tests, 115
+integration tests.
+
+## Sprint 2, part 2 — rewards for owners and finance (27 Dec 2026)
+
+The owner asked to finish the open items and where to find an installable app. Screens mocked up first and approved
+("Build as shown", D-031). Same branch and PR (#4).
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Cancel an unused voucher | done | Owner or admin, with a reason; final, held by a database trigger; counter refuses it (410); the customer sees "Cancelled" (D-032) |
+| Vouchers list and code search | done | By status, newest first, page by page; find one by its code however it is typed; never shows codes |
+| Rewards report | done | Period and campaign filters; totals that add up (one cohort); by branch, on each branch's own days |
+| Downloads for the accounts | done | Redemptions and vouchers won as CSV; finance, owner, admin; audited; safe against formula injection |
+| Undo requests in the dashboard | done | Finance and owners approve or reject from every branch they cover; decided in the last 7 days |
+| Menu by role | done | Finance sees Overview, Rewards and Locations; no Campaigns or Team |
+| Counter installable on phones | done (needs hosting) | Manifest, QBUZZ icons, "Install on this phone"; works once the counter has its https address (D-033, D-035) |
+| Finance member in the demo seed | done | Kavitha Selvam (fictional) |
+| Try on real phones | **waiting** | Needs hosting (D-035) |
+
+**Tests added:** 11 API integration tests (list by status without codes; find however typed, other businesses refused;
+branch-limited members; cancel for good with customer and counter views and audit; refusals for redeemed, expired,
+missing If-Match and other roles; a cancel and a redemption at the same moment, three times, exactly one wins; the
+database keeps a cancelled voucher final for the runtime role; report cohort by branch and branch days including a
+voucher won at 23:30 the day before; branch-limited report and date checks; both downloads with undone rows, paging,
+roles and audit), 2 UI tests (cancelled ticket and list, "Your voucher" after a cancelled win) and 8 dashboard tests
+(periods, labels, times, codes as typed, CSV quoting and formula safety, both CSV layouts). A browser run on production
+builds covered finance, the owner, the customer and the counter (screens in `docs/design/rewards/`). Totals: 171 unit
+tests, 126 integration tests.

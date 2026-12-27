@@ -73,7 +73,13 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 | Overselling prizes | Many phones spin for the last unit | Row locks on session and prize rows, conditional decrement, declared fallback, no re-roll | ✅ tested (12 parallel spins → 1 winner) |
 | Bypassing the daily limit | Clear cookies or use many browsers | Device cookie limit is soft; per-IP limits | ⚠️ Accepted for demo. Remaining: OTP-verified customers for valuable rewards (GAP-01/02) |
 | Cross-site play | Another site posts to the play API | SameSite=Lax device cookie; Origin allowlist on writes | ✅ tested (foreign origin → 403) |
-| Real prizes before controls exist | Demo campaign treated as real | `demo_mode` forced by check constraints; UI says "demo, not redeemable" | ✅ until the reward engine (QB-111) |
+| Real prizes before controls exist | Demo campaign treated as real | `demo_mode` and the voucher `demo` flag forced by check constraints; every voucher screen says "practice only, not a real reward" (D-027) | ✅ until OTP-verified customers exist (GAP-01/02) |
+| Guessing or stealing voucher codes | Bots or staff try codes; a database copy leaks | 60-bit codes from a keyed HMAC, only a second keyed hash stored; codes only in request bodies; staff-only check route with per-IP limit (60/min); codes never in events or logs | ✅ tested. Remaining: claim into a verified wallet (OTP) |
+| Double spending a voucher | Two cashiers redeem the same code at once | Voucher row lock plus a partial unique index on live redemptions; Idempotency-Key replays | ✅ tested (8 parallel redeems → 1 success) |
+| Staff abusing undo | Redeem, undo, redeem again | Undo needs an approver at that branch; cashier requests wait for approval; self-approved undos flagged; all audited; records never deleted or edited (column grants, triggers); finance downloads every redemption with undone ones marked | ✅ tested. Remaining: alerts on unusual undo counts |
+| A voucher code shared online | A code posted on a coupon group is redeemed by others | Owner or admin finds it by its code and cancels it (final, audited, reason kept); the counter refuses it with 410; a database trigger keeps it cancelled | ✅ tested |
+| Spreadsheet formula injection | A prize name or note typed as `=HYPERLINK(...)` runs when finance opens the CSV | Any cell that starts with `=`, `+`, `-`, `@`, tab or CR is prefixed with an apostrophe; quotes doubled | ✅ unit tested |
+| Downloads leaking data | Someone exports reward data they should not see | Finance, owner and admin only; members limited to some branches get only those branches; never voucher codes; each download audited with its period | ✅ tested |
 
 ## Abuse cases for later phases (plan §10)
 

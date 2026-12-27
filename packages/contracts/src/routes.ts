@@ -27,6 +27,22 @@ import { PageQuery, pageOf, TenantParams, Uuid } from './common.js';
 import { HealthResponse } from './health.js';
 import { PlayCodeParams, PlayOutcome, PlaySession, PlaySessionParams, PlayView } from './play.js';
 import {
+  CancelVoucherRequest,
+  Redemption,
+  RedemptionExportRow,
+  RewardsExportRequest,
+  RewardsReport,
+  RewardsReportQuery,
+  TenantVoucher,
+  VoidDecisionRequest,
+  VoidRedemptionRequest,
+  VoidRequest,
+  VoidRequestListQuery,
+  VoucherCodeRequest,
+  VoucherListQuery,
+  VoucherPreview,
+} from './vouchers.js';
+import {
   CreateLocationRequest,
   Location,
   LocationParams,
@@ -108,11 +124,21 @@ export type RouteResponse<T extends RouteDefinition> = T['response'] extends z.Z
 
 const DASHBOARD = ['dashboard'] as const;
 const DASHBOARD_AND_STAFF = ['dashboard', 'staff'] as const;
+const STAFF = ['staff'] as const;
 const ADMIN = ['admin'] as const;
 const ANY_CLIENT = ['dashboard', 'admin', 'staff', 'agency'] as const;
 
 const MemberParams = z.object({ tenantId: Uuid, membershipId: Uuid });
 const InvitationParams = z.object({ tenantId: Uuid, invitationId: Uuid });
+/** Counter routes carry the branch in the path, so the branch-scope check runs before the handler. */
+const BranchParams = z.object({ tenantId: Uuid, locationId: Uuid });
+const BranchRedemptionParams = z.object({ tenantId: Uuid, locationId: Uuid, redemptionId: Uuid });
+const BranchVoidRequestParams = z.object({
+  tenantId: Uuid,
+  locationId: Uuid,
+  voidRequestId: Uuid,
+});
+const VoucherParams = z.object({ tenantId: Uuid, voucherId: Uuid });
 
 export const routes = {
   // ── Health (unversioned, used by load balancers and orchestrators) ─────────────────────────
@@ -648,6 +674,236 @@ export const routes = {
     successStatus: 200,
     response: PlayOutcome,
     errors: [400, 404, 409, 410, 429],
+  }),
+
+  // ── Staff redemption (staff app at the counter; approvals also from the dashboard) ───────────
+  redemptionsValidate: defineRoute({
+    id: 'redemptions.validate',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions/validate',
+    summary: 'Check a voucher before redeeming it',
+    description:
+      'Minimal preview for staff at a branch they work at: prize, campaign, expiry and whether it was already redeemed. Changes nothing. The code travels in the body so it never appears in URLs or logs.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: STAFF,
+    permission: 'redemption.perform',
+    rateLimit: { limit: 60, ttlSeconds: 60 },
+    params: BranchParams,
+    body: VoucherCodeRequest,
+    successStatus: 200,
+    response: VoucherPreview,
+    errors: [401, 403, 404, 409, 422, 429],
+  }),
+  redemptionsCreate: defineRoute({
+    id: 'redemptions.create',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions',
+    summary: 'Redeem a voucher',
+    description:
+      'Atomic, exactly once. A retry with the same Idempotency-Key returns the first answer; any other attempt on a redeemed voucher gets 409 already_redeemed, an expired one 410 voucher_expired and a cancelled one 410 voucher_cancelled. Any active branch of the business may redeem (409 location_archived otherwise). Staff cannot change what the voucher is worth. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: STAFF,
+    permission: 'redemption.perform',
+    idempotency: 'required',
+    rateLimit: { limit: 60, ttlSeconds: 60 },
+    params: BranchParams,
+    body: VoucherCodeRequest,
+    successStatus: 201,
+    response: Redemption,
+    errors: [401, 403, 404, 409, 410, 422, 429],
+  }),
+  redemptionsList: defineRoute({
+    id: 'redemptions.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions',
+    summary: "List a branch's redemptions, newest first",
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.perform',
+    params: BranchParams,
+    query: PageQuery,
+    successStatus: 200,
+    response: pageOf(Redemption),
+    errors: [401, 403, 404],
+  }),
+  voidRequestsCreate: defineRoute({
+    id: 'voidRequests.create',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/redemptions/{redemptionId}/void-requests',
+    summary: 'Ask to void (reverse) a redemption',
+    description:
+      'Voids need someone who can approve voids at this branch. When that person asks, the void takes effect at once and is recorded as self-approved; otherwise the request waits for an approver. An approved void gives the voucher back to the customer until it expires. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.request',
+    idempotency: 'required',
+    params: BranchRedemptionParams,
+    body: VoidRedemptionRequest,
+    successStatus: 201,
+    response: VoidRequest,
+    errors: [401, 403, 404, 409, 422],
+  }),
+  voidRequestsList: defineRoute({
+    id: 'voidRequests.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/void-requests',
+    summary: 'List void requests at the branches you approve for, newest first',
+    description:
+      'Pending requests by default; status=decided gives approved and rejected ones. Pass locationId for one branch; a branch you do not approve for answers 404.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.approve',
+    params: TenantParams,
+    query: VoidRequestListQuery,
+    successStatus: 200,
+    response: pageOf(VoidRequest),
+    errors: [401, 403, 404],
+  }),
+  voidRequestsApprove: defineRoute({
+    id: 'voidRequests.approve',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/void-requests/{voidRequestId}/approve',
+    summary: 'Approve a void request: the redemption is reversed',
+    description:
+      'The voucher goes back to the customer until it expires. Only pending requests; send If-Match with the version you saw. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.approve',
+    ifMatch: true,
+    params: BranchVoidRequestParams,
+    body: VoidDecisionRequest,
+    successStatus: 200,
+    response: VoidRequest,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+  voidRequestsReject: defineRoute({
+    id: 'voidRequests.reject',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/locations/{locationId}/void-requests/{voidRequestId}/reject',
+    summary: 'Reject a void request: the redemption stands',
+    description: 'Only pending requests; send If-Match with the version you saw. Audited.',
+    tags: ['Redemptions'],
+    auth: 'tenant',
+    clients: DASHBOARD_AND_STAFF,
+    permission: 'redemption.void.approve',
+    ifMatch: true,
+    params: BranchVoidRequestParams,
+    body: VoidDecisionRequest,
+    successStatus: 200,
+    response: VoidRequest,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+
+  // ── Rewards in the dashboard: vouchers, cancelling, report and downloads ──────────────────────
+  vouchersList: defineRoute({
+    id: 'vouchers.list',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/vouchers',
+    summary: 'List vouchers won, newest first',
+    description:
+      'Filter by status (open, redeemed, expired, cancelled), campaign or branch. Members limited to some branches see the vouchers won at those branches only. Codes are never listed.',
+    tags: ['Rewards'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'reward.read',
+    params: TenantParams,
+    query: VoucherListQuery,
+    successStatus: 200,
+    response: pageOf(TenantVoucher),
+    errors: [401, 403, 404],
+  }),
+  vouchersFind: defineRoute({
+    id: 'vouchers.find',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/vouchers/find',
+    summary: 'Find one voucher by its code',
+    description:
+      'For a customer at the desk or a code seen online. Changes nothing. The code travels in the body so it never appears in URLs or logs; 404 voucher_not_found when no voucher the caller can see matches.',
+    tags: ['Rewards'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'reward.read',
+    rateLimit: { limit: 30, ttlSeconds: 60 },
+    params: TenantParams,
+    body: VoucherCodeRequest,
+    successStatus: 200,
+    response: TenantVoucher,
+    errors: [401, 403, 404, 422, 429],
+  }),
+  vouchersCancel: defineRoute({
+    id: 'vouchers.cancel',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/vouchers/{voucherId}/cancel',
+    summary: 'Cancel an unused voucher',
+    description:
+      "Final: the customer sees it as cancelled and no counter can redeem it. Only unused vouchers that have not expired (409 voucher_redeemed, voucher_cancelled or voucher_expired otherwise); a redeemed one needs an undo instead. Send If-Match with the version you saw. The reason stays in the business's records. Audited.",
+    tags: ['Rewards'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'reward.manage',
+    ifMatch: true,
+    params: VoucherParams,
+    body: CancelVoucherRequest,
+    successStatus: 200,
+    response: TenantVoucher,
+    errors: [401, 403, 404, 409, 412, 422, 428],
+  }),
+  rewardsReport: defineRoute({
+    id: 'reports.rewards',
+    method: 'GET',
+    path: '/v1/tenants/{tenantId}/reports/rewards',
+    summary: 'Rewards report: vouchers won in a period and what happened to them',
+    description:
+      'Counts the vouchers won from the first day to the last (each branch counts its own days in its own time zone), as they stand now, in total and by the branch where they were won. At most 366 days. Members limited to some branches see those branches only.',
+    tags: ['Rewards'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'reward.read',
+    params: TenantParams,
+    query: RewardsReportQuery,
+    successStatus: 200,
+    response: RewardsReport,
+    errors: [401, 403, 404],
+  }),
+  rewardsExportRedemptions: defineRoute({
+    id: 'reports.rewards.redemptions.export',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/reports/rewards/redemptions/export',
+    summary: 'Download: every redemption made in a period, oldest first',
+    description:
+      'For the accounts: redemptions made from the first day to the last at each branch, in its own time zone, including undone ones (marked, with who approved the undo). Up to 500 rows a page; pass the cursor for the next. A POST because the first page of each download is recorded in the audit log.',
+    tags: ['Rewards'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'reward.reconcile',
+    params: TenantParams,
+    body: RewardsExportRequest,
+    successStatus: 200,
+    response: pageOf(RedemptionExportRow),
+    errors: [401, 403, 404, 422],
+  }),
+  rewardsExportVouchers: defineRoute({
+    id: 'reports.rewards.vouchers.export',
+    method: 'POST',
+    path: '/v1/tenants/{tenantId}/reports/rewards/vouchers/export',
+    summary: 'Download: every voucher won in a period and what happened to it, oldest first',
+    description:
+      'Vouchers won from the first day to the last at each branch, in its own time zone, with their status now. Never the codes. Up to 500 rows a page; pass the cursor for the next. A POST because the first page of each download is recorded in the audit log.',
+    tags: ['Rewards'],
+    auth: 'tenant',
+    clients: DASHBOARD,
+    permission: 'reward.reconcile',
+    params: TenantParams,
+    body: RewardsExportRequest,
+    successStatus: 200,
+    response: pageOf(TenantVoucher),
+    errors: [401, 403, 404, 422],
   }),
 } as const satisfies Record<string, RouteDefinition>;
 

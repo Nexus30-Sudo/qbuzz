@@ -30,6 +30,7 @@
         "NODE_ENV",
         "DATABASE_*",
         "CSRF_SECRET",
+        "VOUCHER_CODE_*",
         "API_*",
         "APP_*",
         "CORS_ORIGINS",

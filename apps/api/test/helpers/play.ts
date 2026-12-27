@@ -1,0 +1,35 @@
+import request from 'supertest';
+import type { Harness } from './harness.js';
+
+export const CUSTOMER_ORIGIN = 'http://localhost:3000';
+
+/** A phone: keeps the device cookie the API sets and sends it like a browser would. */
+export class Device {
+  private cookie: string | undefined;
+  constructor(private readonly server: Harness['server']) {}
+
+  async view(code: string): Promise<request.Response> {
+    let call = request(this.server).get(`/v1/public/q/${code}`);
+    if (this.cookie !== undefined) call = call.set('Cookie', this.cookie);
+    const response = await call;
+    const setCookie = ([] as string[])
+      .concat(response.headers['set-cookie'] ?? [])
+      .find((value) => value.startsWith('qbz_device='));
+    if (setCookie !== undefined) this.cookie = setCookie.split(';')[0];
+    return response;
+  }
+
+  start(code: string, origin = CUSTOMER_ORIGIN): request.Test {
+    return this.write(`/v1/public/q/${code}/sessions`, origin);
+  }
+
+  spin(code: string, sessionId: string): request.Test {
+    return this.write(`/v1/public/q/${code}/sessions/${sessionId}/spin`, CUSTOMER_ORIGIN);
+  }
+
+  private write(path: string, origin: string): request.Test {
+    let call = request(this.server).post(path).set('Origin', origin);
+    if (this.cookie !== undefined) call = call.set('Cookie', this.cookie);
+    return call.send();
+  }
+}

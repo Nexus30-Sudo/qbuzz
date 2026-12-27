@@ -21,7 +21,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@qbuzz/contracts": "workspace:*"
+    "@qbuzz/contracts": "workspace:*",
+    "qrcode": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0",
@@ -32,12 +33,14 @@
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
+    "@types/qrcode": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "axe-core": "catalog:",
     "fast-check": "catalog:",
     "jsdom": "catalog:",
+    "jsqr": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",

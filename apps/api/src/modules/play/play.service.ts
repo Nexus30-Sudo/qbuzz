@@ -27,6 +27,7 @@ import { problem } from '../../common/problem.js';
 import { RequestContext } from '../../common/request-context.js';
 import { readAppearance } from '../campaigns/campaigns.service.js';
 import { readSpinWinConfig } from '../campaigns/spin-win-setup.js';
+import { VouchersService, type IssuedRewardRow } from '../rewards/vouchers.service.js';
 
 type PlayViewBody = z.input<typeof PlayView>;
 type PlaySessionBody = z.input<typeof PlaySession>;
@@ -77,24 +78,18 @@ interface Resolved {
   location: typeof locations.$inferSelect;
 }
 
-function toOutcome(row: typeof gameOutcomes.$inferSelect): PlayOutcomeBody {
-  return {
-    sliceId: row.sliceId,
-    sliceIndex: row.sliceIndex,
-    isPrize: row.prizeId !== null,
-    prizeName: row.prizeName,
-    demo: row.demo,
-    decidedAt: row.createdAt.toISOString(),
-  };
-}
+type OutcomeRow = typeof gameOutcomes.$inferSelect;
 
 /**
  * Public play. A QR code is resolved by a narrow SECURITY DEFINER function, after which the request
  * runs under that tenant's RLS context like any other. Devices are identified only by the SHA-256
- * of an opaque cookie; there is no customer account in Sprint 1.
+ * of an opaque cookie; there is no customer account yet. A win issues its voucher in the same
+ * transaction as the outcome.
  */
 @Injectable()
 export class PlayService {
+  constructor(private readonly vouchers: VouchersService) {}
+
   async view(code: string, deviceToken: string | undefined): Promise<PlayViewBody> {
     const tx = RequestContext.tx();
     const resolved = await this.resolve(tx, code);
@@ -122,10 +117,14 @@ export class PlayService {
       )[0];
       if (session !== undefined) play = await this.sessionView(tx, session);
     }
+    const vouchers =
+      deviceToken === undefined
+        ? []
+        : await this.vouchers.forDevice(tx, resolved.tenantId, campaign.id, hashToken(deviceToken));
 
     return {
       business: { name: resolved.tenantName },
-      location: { name: location.name },
+      location: { name: location.name, timeZone: location.timezone },
       campaign: {
         name: campaign.name,
         availability: availabilityOf(campaign, now),
@@ -136,6 +135,7 @@ export class PlayService {
       game: { type: 'spin-win', spinDurationMs: config.spinDurationMs, slices },
       appearance: readAppearance(campaign.appearance),
       play,
+      vouchers: vouchers.map((voucher) => this.vouchers.toCustomer(voucher, now)),
     };
   }
 
@@ -214,7 +214,7 @@ export class PlayService {
     if (session === undefined) throw problem.notFound('session');
 
     const stored = await this.findOutcome(tx, tenantId, session.id);
-    if (stored !== undefined) return toOutcome(stored);
+    if (stored !== undefined) return this.outcomeView(tx, stored);
 
     const now = new Date();
     this.assertLive(campaign, now);
@@ -278,11 +278,24 @@ export class PlayService {
       })
       .returning();
     if (outcome === undefined) throw new Error('Outcome insert returned no row');
+    const voucher =
+      prize === undefined
+        ? undefined
+        : await this.vouchers.issue(tx, {
+            tenantId,
+            campaignId: campaign.id,
+            outcomeId: outcome.id,
+            prize: { id: prize.id, name: prize.name },
+            locationId: session.locationId,
+            timeZone: resolved.location.timezone,
+            playDate: session.playDate,
+            demo: outcome.demo,
+          });
     await tx
       .update(gameSessions)
       .set({ status: 'completed', completedAt: now })
       .where(and(eq(gameSessions.tenantId, tenantId), eq(gameSessions.id, session.id)));
-    return toOutcome(outcome);
+    return this.toOutcome(outcome, voucher, now);
   }
 
   private requireDevice(deviceToken: string | undefined): Buffer {
@@ -354,7 +367,31 @@ export class PlayService {
       sessionId: session.id,
       status: session.status,
       playDate: session.playDate,
-      outcome: outcome === undefined ? null : toOutcome(outcome),
+      outcome: outcome === undefined ? null : await this.outcomeView(tx, outcome),
+    };
+  }
+
+  private async outcomeView(tx: Transaction, outcome: OutcomeRow): Promise<PlayOutcomeBody> {
+    const voucher =
+      outcome.prizeId === null
+        ? undefined
+        : await this.vouchers.forOutcome(tx, outcome.tenantId, outcome.id);
+    return this.toOutcome(outcome, voucher, new Date());
+  }
+
+  private toOutcome(
+    row: OutcomeRow,
+    voucher: IssuedRewardRow | undefined,
+    now: Date,
+  ): PlayOutcomeBody {
+    return {
+      sliceId: row.sliceId,
+      sliceIndex: row.sliceIndex,
+      isPrize: row.prizeId !== null,
+      prizeName: row.prizeName,
+      demo: row.demo,
+      decidedAt: row.createdAt.toISOString(),
+      voucher: voucher === undefined ? null : this.vouchers.toCustomer(voucher, now),
     };
   }
 }

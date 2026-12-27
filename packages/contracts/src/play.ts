@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { CampaignAppearance } from './campaigns.js';
 import { Timestamp, Uuid } from './common.js';
+import { CustomerVoucher } from './vouchers.js';
 
 /** 128-bit codes, base64url without padding (22 characters). */
 export const QrCodeValue = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Not a valid QR code');
@@ -34,9 +35,11 @@ export const PlayOutcome = z
     sliceIndex: z.int(),
     isPrize: z.boolean(),
     prizeName: z.string().nullable(),
-    /** Demo outcomes are not redeemable. */
+    /** Demo outcomes come with demo vouchers: practice only, not real rewards. */
     demo: z.boolean(),
     decidedAt: Timestamp,
+    /** The voucher for a win; null when the slice carried no prize. */
+    voucher: CustomerVoucher.nullable(),
   })
   .meta({ id: 'PlayOutcome' });
 export type PlayOutcome = z.infer<typeof PlayOutcome>;
@@ -55,7 +58,8 @@ export type PlaySession = z.infer<typeof PlaySession>;
 export const PlayView = z
   .object({
     business: z.object({ name: z.string() }),
-    location: z.object({ name: z.string() }),
+    /** The branch whose QR code was scanned; dates on vouchers are shown in its time zone. */
+    location: z.object({ name: z.string(), timeZone: z.string() }),
     campaign: z.object({
       name: z.string(),
       availability: CampaignAvailability,
@@ -73,6 +77,8 @@ export const PlayView = z
     appearance: CampaignAppearance,
     /** Today's session for this device, if any (lets the page resume after a reload). */
     play: PlaySession.nullable(),
+    /** Vouchers this device won in this campaign on any day, newest first (at most 20). */
+    vouchers: z.array(CustomerVoucher),
   })
   .meta({ id: 'PlayView' });
 export type PlayView = z.infer<typeof PlayView>;

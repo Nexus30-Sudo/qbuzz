@@ -2,6 +2,61 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-27 — Rewards for owners and finance; the counter installs on phones
+
+**Summary:** The owner asked to finish the open items and where the installable app is. Six new screens were mocked up
+and approved ("Build as shown"), then built. Finance and owners have a Rewards section in the dashboard: a report of
+the vouchers won and what happened to them, two spreadsheet downloads for the accounts, a vouchers list with code
+search, cancelling an unused voucher (owner and admins), and undo requests from every branch. A cancelled voucher shows
+as cancelled on the customer's phone and at the counter. The counter can be installed on a phone from the browser; there
+is no APK, and installing needs the hosted address (hosting: "not yet", D-035). The owner also decided how customers
+will join campaigns (D-034); that design is mocked up for approval. Added to PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks; 171 unit tests (ui 89, contracts 29, auth 10, game-sdk 9, games 9, staff 9, dashboard 8, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 126 pass: api 102 (11 new), db 19, worker 5 |
+| `pnpm openapi:check` | up to date (6 new routes; cancelled status; void requests take status=decided) |
+| Migration 0007 on the existing local database | applied over earlier data; the demo seed ran twice (idempotent) and added the finance member |
+| Browser run (production builds, phone size and 1280 wide) | finance opens Rewards (no Campaigns in the menu), downloads both CSV files (byte-order mark, header, undone rows; no codes in the vouchers file) and approves an undo; the owner finds a voucher by a loosely typed code and cancels it with a reason; the customer's phone then says "Your voucher · Cancelled" with no code; the counter says Cancelled; the install sheet opens from the account menu |
+| Install check (Chrome DevTools protocol on localhost) | manifest has no errors, its 3 icons load as PNG; Chrome's only installability note is "in incognito", from the headless browser |
+| Console | no errors except the expected 401 from the sign-in page's session check |
+
+## 2026-12-27 — Voucher and counter screens built (owner approved the mockups)
+
+**Summary:** The owner approved the 9 mockups, so they are built. Customers see their voucher straight after a win
+(QR code, code, copy button, valid until, "practice only" for demo campaigns) and every voucher on later visits. The
+staff app is now "QBUZZ Counter": scan the customer's QR code with the phone camera or type the code, see whether it is
+valid, redeem it once, ask a manager to undo a mistake; managers approve or reject undo requests; History lists the
+branch's redemptions. Added to PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 37/37 tasks; 161 unit tests (ui 87, contracts 29, auth 10, game-sdk 9, games 9, staff 9, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 115 pass: api 91, db 19, worker 5 |
+| `pnpm openapi:check` | up to date (play view gives the branch's time zone; undo requests filter by branch) |
+| Browser journey (production builds, phone size) | a customer wins and sees the voucher, also after a reload; the cashier's camera reads the QR code from the customer's screen (fed to Chrome's fake camera) and shows Valid; redeem; ask to undo; scanning again says Already redeemed; the owner picks Pollachi, approves the undo; the customer's code is back; redeemed again; History shows all three; later visits list usable, expired and used vouchers; typed codes (lower case, spaces) for an expired and an unknown voucher; a short code is caught before sending |
+| Wheel styles | the voucher looked at in Royal Gold, Classic, Midnight Luxe, Cosmic Aurora and brand colours; a unit test checks words, pill and QR contrast in all seven |
+| Console | no errors except the expected 401 session probe and the 404 answer for the unknown code |
+
+## 2026-12-26 — Sprint 2, part 1: vouchers and staff redemption (server) and screen mockups
+
+**Summary:** The owner asked engineering to choose the next step, so Sprint 2 started with the plan's "harden
+transaction and staff redemption". Every win now issues a voucher with a hard-to-guess code; staff at a branch check
+it and redeem it exactly once; a mistaken redemption can be undone with a manager's approval, which gives the voucher
+back. All screens for this were mocked up on a new design canvas for the owner to approve; none is built yet.
+Campaigns stay in demo mode (demo vouchers, D-027). Branch `feat/QB-112-vouchers-and-redemption`, PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 36/36 tasks; 142 unit tests (ui 77, contracts 29, auth 10, game-sdk 9, games 9, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 115 pass: api 91 (17 new), db 19 (2 new), worker 5 |
+| GitHub Actions on PR #4 | all 3 jobs green; same counts as local |
+| `pnpm openapi:check` | up to date |
+| Migration 0006 on the existing local database | applied over Sprint 1 data |
+| Live API smoke test (local build) | a spin on a demo campaign issued a voucher ending at local midnight 30 days on; the staff app checked it ("valid"), redeemed it, and a second attempt got 409 `already_redeemed` |
+| Screen mockups | 9 phone screens on the canvas "QBUZZ vouchers and counter screens", looked at in the canvas viewer: no overlaps or cut-off text |
+
 ## 2026-12-26 — Shine level: Glossy, Soft or Flat
 
 **Summary:** The owner kept the label outline and asked for the shine to be the merchant's choice. After a canvas mockup

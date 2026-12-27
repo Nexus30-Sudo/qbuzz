@@ -16,5 +16,6 @@
 | [0012](0012-design-system-and-frontend.md) | Design system and frontend stack | Accepted |
 | [0013](0013-public-play-and-stock-locking.md) | Public play: QR resolver, device cookie, natural idempotency and stock locking | Accepted |
 | [0014](0014-campaign-appearance.md) | Campaign appearance: wheel styles kept apart from the game | Accepted |
+| [0015](0015-vouchers-and-staff-redemption.md) | Vouchers and staff redemption | Accepted |
 
 Template: copy the shortest ADR, increment the number, keep sections Context / Decision / Consequences / Alternatives.

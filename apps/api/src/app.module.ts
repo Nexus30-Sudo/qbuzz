@@ -23,6 +23,12 @@ import { HealthController } from './modules/health.controller.js';
 import { OpenApiController } from './modules/openapi.controller.js';
 import { PlayController } from './modules/play/play.controller.js';
 import { PlayService } from './modules/play/play.service.js';
+import { RedemptionsController } from './modules/rewards/redemptions.controller.js';
+import { RedemptionsService } from './modules/rewards/redemptions.service.js';
+import { RewardsController } from './modules/rewards/rewards.controller.js';
+import { RewardsService } from './modules/rewards/rewards.service.js';
+import { VoucherCodes } from './modules/rewards/voucher-codes.js';
+import { VouchersService } from './modules/rewards/vouchers.service.js';
 import { InvitationAcceptanceController } from './modules/team/invitation-acceptance.controller.js';
 import { InvitationAcceptanceService } from './modules/team/invitation-acceptance.service.js';
 import { InvitationsService } from './modules/team/invitations.service.js';
@@ -73,6 +79,8 @@ export class AppModule {
         InvitationAcceptanceController,
         CampaignsController,
         PlayController,
+        RedemptionsController,
+        RewardsController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -88,6 +96,13 @@ export class AppModule {
         CampaignsService,
         QrCodesService,
         PlayService,
+        {
+          provide: VoucherCodes,
+          useFactory: () => new VoucherCodes(config.voucherCodeSecrets),
+        },
+        VouchersService,
+        RedemptionsService,
+        RewardsService,
         { provide: APP_FILTER, useClass: ProblemFilter },
         // Guards run in this order: rate limit first, then authentication/authorisation.
         { provide: APP_GUARD, useClass: ThrottlerGuard },

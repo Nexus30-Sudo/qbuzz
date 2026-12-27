@@ -1,10 +1,19 @@
 'use client';
 
-import type { PlayOutcome, PlayView } from '@qbuzz/contracts';
+import type { CustomerVoucher, PlayOutcome, PlayView } from '@qbuzz/contracts';
 import { Alert, Button, Logo, Skeleton } from '@qbuzz/ui';
-import { PlayStage, rotationFor, wheelThemeFor, type StageResult } from '@qbuzz/ui/spin-wheel';
+import {
+  PlayStage,
+  prefersReducedMotion,
+  RewardStage,
+  rotationFor,
+  VouchersStage,
+  wheelThemeFor,
+  type StageResult,
+  type TodaysSpin,
+} from '@qbuzz/ui/spin-wheel';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { playApi, toPlayError, type PlayError } from '../../../lib/play-api';
 
 const AVAILABILITY_MESSAGES = {
@@ -13,9 +22,25 @@ const AVAILABILITY_MESSAGES = {
   ended: 'This campaign has ended. Thanks for playing!',
 } as const;
 
-const DEMO_NOTICE = 'Demo campaign: prizes are for testing and can’t be redeemed yet.';
+const DEMO_NOTICE = 'Demo campaign: vouchers are for practice, not real rewards.';
+
+/** How long the wheel and confetti stay up after a win before the voucher is shown. */
+const VOUCHER_DELAY_MS = 1800;
 
 type Phase = 'idle' | 'spinning' | 'done';
+
+/**
+ * wheel: the Spin & Win stage; reward: "You won" with today's voucher; home: coming back another
+ * day (today's spin and every voucher); voucher: one voucher opened from the list.
+ */
+type Screen =
+  { kind: 'wheel' } | { kind: 'reward' } | { kind: 'home' } | { kind: 'voucher'; index: number };
+
+/** The first screen for a visit, from what the server knows about this phone. */
+function firstScreen(view: PlayView): Screen {
+  if ((view.play?.outcome?.voucher ?? null) !== null) return { kind: 'reward' };
+  return view.vouchers.length > 0 ? { kind: 'home' } : { kind: 'wheel' };
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -56,7 +81,7 @@ function toResult(outcome: PlayOutcome, view: PlayView): StageResult {
       sliceIndex: outcome.sliceIndex,
       isPrize: true,
       title: outcome.prizeName ?? slice?.label ?? 'A prize',
-      note: outcome.demo ? 'This is a demo campaign, so the prize can’t be redeemed yet.' : '',
+      note: outcome.voucher === null ? '' : 'Your voucher is coming up…',
     };
   }
   return {
@@ -78,6 +103,24 @@ export default function PlayPage() {
   const [rotation, setRotation] = useState(0);
   const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const [vouchers, setVouchers] = useState<CustomerVoucher[]>([]);
+  const [screen, setScreen] = useState<Screen>({ kind: 'wheel' });
+  /** True once the page has switched screens itself: the new screen's heading takes focus. */
+  const [moved, setMoved] = useState(false);
+  const outcomeRef = useRef<PlayOutcome | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function go(next: Screen) {
+    setMoved(true);
+    setScreen(next);
+  }
+
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -86,12 +129,15 @@ export default function PlayPage() {
         if (cancelled) return;
         setView(loaded);
         setLoadError(null);
+        setVouchers(loaded.vouchers);
+        setScreen(firstScreen(loaded));
         const stored = loaded.play?.outcome ?? null;
         if (stored !== null) {
           // Already played today: show the stored result where the wheel stopped.
           const { style, brand } = loaded.appearance;
           const pointer = wheelThemeFor(style, brand).pointerAngle;
           setOutcome(stored);
+          outcomeRef.current = stored;
           setRotation(rotationFor(stored.sliceIndex, loaded.game.slices.length, 0, 0, pointer));
           setPhase('done');
         }
@@ -120,6 +166,11 @@ export default function PlayPage() {
       // Stop somewhere inside the chosen slice rather than always dead centre (looks natural).
       const offset = (Math.random() - 0.5) * 0.5 * (360 / count);
       setOutcome(result);
+      outcomeRef.current = result;
+      const won = result.voucher;
+      if (won !== null) {
+        setVouchers((list) => [won, ...list.filter((item) => item.issuedAt !== won.issuedAt)]);
+      }
       setRotation((from) => rotationFor(result.sliceIndex, count, from, 5, pointer + offset));
       setPhase('spinning');
     } catch (error) {
@@ -127,6 +178,15 @@ export default function PlayPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function spinEnded() {
+    setPhase('done');
+    if (outcomeRef.current?.voucher === null || outcomeRef.current === null) return;
+    // Let the wheel and confetti have their moment, then show the voucher.
+    const delay = prefersReducedMotion() ? 0 : VOUCHER_DELAY_MS;
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(() => go({ kind: 'reward' }), delay);
   }
 
   if (loadError !== null) {
@@ -146,6 +206,77 @@ export default function PlayPage() {
   }
 
   const live = view.campaign.availability === 'live';
+  const businessLine = `${view.business.name} · ${view.location.name}`;
+  const shared = {
+    appearance: view.appearance,
+    businessLine,
+    campaignName: view.campaign.name,
+    timeZone: view.location.timeZone,
+    slices: view.game.slices,
+    focusHeading: moved,
+  };
+  const spinAlert =
+    spinError === null ? null : <Problem error={spinError} onRetry={() => setSpinError(null)} />;
+
+  if (screen.kind === 'reward' && outcome?.voucher !== null && outcome?.voucher !== undefined) {
+    return (
+      <main>
+        <RewardStage
+          {...shared}
+          businessName={view.business.name}
+          voucher={outcome.voucher}
+          variant="won"
+          otherVouchers={vouchers.length - 1}
+          onShowAll={() => go({ kind: 'home' })}
+        />
+      </main>
+    );
+  }
+  const opened = screen.kind === 'voucher' ? vouchers[screen.index] : undefined;
+  if (opened !== undefined) {
+    return (
+      <main>
+        <RewardStage
+          {...shared}
+          businessName={view.business.name}
+          voucher={opened}
+          variant="saved"
+          onBack={() => go({ kind: 'home' })}
+        />
+      </main>
+    );
+  }
+  if (screen.kind === 'home' || screen.kind === 'voucher') {
+    const todaysSpin: TodaysSpin = !live
+      ? {
+          state: 'closed',
+          message:
+            AVAILABILITY_MESSAGES[view.campaign.availability as keyof typeof AVAILABILITY_MESSAGES],
+        }
+      : outcome !== null
+        ? { state: 'used' }
+        : { state: 'ready' };
+    return (
+      <main>
+        <VouchersStage
+          {...shared}
+          vouchers={vouchers}
+          spin={todaysSpin}
+          busy={busy}
+          onSpin={() => {
+            // The wheel is on screen before the server answers, so it turns from the start.
+            go({ kind: 'wheel' });
+            void spin(view);
+          }}
+          onShow={(index) => go({ kind: 'voucher', index })}
+          {...(view.campaign.demoMode ? { notice: DEMO_NOTICE } : {})}
+        >
+          {spinAlert}
+        </VouchersStage>
+      </main>
+    );
+  }
+
   return (
     <main>
       <PlayStage
@@ -160,7 +291,15 @@ export default function PlayPage() {
         canSpin={live}
         busy={busy}
         onSpin={() => void spin(view)}
-        onSpinEnd={() => setPhase('done')}
+        onSpinEnd={spinEnded}
+        {...(phase === 'done' && vouchers.length > 0
+          ? {
+              footerAction: {
+                label: `Your vouchers (${vouchers.length})`,
+                onClick: () => go({ kind: 'home' }),
+              },
+            }
+          : {})}
         {...(view.campaign.demoMode ? { notice: DEMO_NOTICE } : {})}
       >
         {!live && outcome === null ? (
@@ -172,8 +311,11 @@ export default function PlayPage() {
             }
           </Alert>
         ) : null}
-        {spinError !== null ? (
-          <Problem error={spinError} onRetry={() => setSpinError(null)} />
+        {spinAlert}
+        {phase === 'done' && outcome !== null && outcome.voucher === null && vouchers.length > 0 ? (
+          <Button variant="secondary" onClick={() => go({ kind: 'home' })}>
+            Your vouchers ({vouchers.length})
+          </Button>
         ) : null}
       </PlayStage>
     </main>

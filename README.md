@@ -31,7 +31,7 @@ Requires Node 22, pnpm 10 and PostgreSQL 16 (Docker or local).
 
 ```bash
 pnpm install
-cp .env.example .env        # set CSRF_SECRET and SEED_DEFAULT_PASSWORD
+cp .env.example .env        # set CSRF_SECRET, VOUCHER_CODE_SECRET, SEED_DEFAULT_PASSWORD
 docker compose up -d
 set -a; source .env; set +a
 pnpm build && pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed

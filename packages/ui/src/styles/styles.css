@@ -98,6 +98,16 @@
     left: 130%;
   }
 }
+/* Staff scanner: the line sweeps up and down inside the viewfinder (motion-safe only). */
+@keyframes qbz-scan {
+  0%,
+  100% {
+    transform: translateY(-62px);
+  }
+  50% {
+    transform: translateY(62px);
+  }
+}
 @keyframes qbz-twinkle {
   0%,
   100% {
