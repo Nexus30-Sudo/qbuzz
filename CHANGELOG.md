@@ -5,6 +5,42 @@ versions follow [SemVer](https://semver.org/) once releases start.
 
 ## [Unreleased]
 
+### Added — Sprint 3: Scratch & Win and Mystery Box screens (2026-12-27)
+
+- Customer screens (approved mockups, D-039): scratch the card with a finger or tap Reveal it all; the server decides
+  at the first touch and the card clears once the campaign's share is scratched. Pick one of 3 to 8 boxes; it opens
+  with the result and only that box is shown. A win leads to the usual voucher; after a reload the card stays scratched
+  and the box stays open. Card and box colours for all seven styles; sound, confetti, vibration and twinkling lights as
+  chosen; reduced motion respected.
+- Dashboard: the game picker on the new campaign page, each game's results editor (shared with the wheel), when the
+  card clears (40, 60 or 80%), how many boxes (3 to 8), look and feel for the card and the boxes, and the phone preview
+  for every game.
+- `@qbuzz/ui/games`: `ScratchStage`, `BoxStage`, `ScratchCard`, card and box themes; `GAME_COPY` for game-specific
+  words on the shared screens.
+
+### Added — Sprint 3: Scratch & Win and Mystery Box, server side (2026-12-27)
+
+- Game rules for G02 Scratch & Win (the card clears after 30–90% is scratched, 60% by default) and G04 Mystery Box
+  (3–8 boxes, 4 by default), on the wheel's odds rules: integer odds totalling 100%, one cryptographic draw, the
+  declared no-prize fallback when the drawn prize is out of stock, never a re-roll.
+- Campaigns can be saved as `scratch-win` or `mystery-box` with their settings under `scratchWin` or `mysteryBox`;
+  errors point at the exact field; a draft cannot change game (422 `game_mismatch`). Migration 0008.
+- The play view describes the campaign's game (`spin-win`, `scratch-win` or `mystery-box`) with odds and labels only.
+- `POST /v1/public/q/{code}/sessions/{sessionId}/complete` finishes every chance game. Mystery Box sends the box
+  opened (`choice`), which is stored and never changes the result; the first valid call decides.
+
+### Changed
+
+- **Breaking (nothing is deployed yet):** `POST .../sessions/{sessionId}/spin` is replaced by `.../complete` with a JSON
+  body (`{}` for games without a pick); outcomes carry `resultId`, `resultIndex` and `choice` instead of `sliceId` and
+  `sliceIndex`; `Campaign` and `CreateCampaignRequest` are unions by `gameType` (D-037, ADR 0011 amendment).
+- Dashboard: the campaign list and page name each campaign's game; the odds table lists slices or results.
+
+### Fixed
+
+- A database connection closed by the server (restart, failover, admin command) no longer stops the API or the worker:
+  the pool now always handles its `error` event and the apps log a warning.
+
 ### Added — Sprint 2, part 2: rewards for owners and finance (2026-12-27)
 
 - Cancel an unused voucher (owner and admins, with a reason, If-Match): final, held by a database trigger (migration

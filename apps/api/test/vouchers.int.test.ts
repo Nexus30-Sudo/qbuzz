@@ -127,7 +127,7 @@ async function win(qrCode = sureWin.qrCode) {
   const phone = new Device(h.server);
   await phone.view(qrCode);
   const session = (await phone.start(qrCode)).body as { sessionId: string };
-  const spun = await phone.spin(qrCode, session.sessionId);
+  const spun = await phone.complete(qrCode, session.sessionId);
   expect(spun.status).toBe(200);
   const voucher = (spun.body as { voucher: Voucher | null }).voucher;
   expect(voucher).not.toBeNull();
@@ -259,7 +259,7 @@ describe('issuing vouchers', () => {
 
   it('shows the same voucher after a retry, a reload and on later days, to that phone only', async () => {
     const { phone, session, voucher } = await win();
-    const retried = await phone.spin(sureWin.qrCode, session);
+    const retried = await phone.complete(sureWin.qrCode, session);
     expect((retried.body as { voucher: Voucher }).voucher).toEqual(voucher);
     const reloadedResponse = await phone.view(sureWin.qrCode);
     // Codes must never sit in a shared cache.
@@ -300,7 +300,7 @@ describe('issuing vouchers', () => {
     const phone = new Device(h.server);
     await phone.view(lastUnit.qrCode);
     const session = (await phone.start(lastUnit.qrCode)).body as { sessionId: string };
-    const spun = (await phone.spin(lastUnit.qrCode, session.sessionId)).body as {
+    const spun = (await phone.complete(lastUnit.qrCode, session.sessionId)).body as {
       isPrize: boolean;
       voucher: Voucher | null;
     };

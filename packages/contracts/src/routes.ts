@@ -25,7 +25,14 @@ import {
 import type { PlatformPermission, TenantPermission } from './authz.js';
 import { PageQuery, pageOf, TenantParams, Uuid } from './common.js';
 import { HealthResponse } from './health.js';
-import { PlayCodeParams, PlayOutcome, PlaySession, PlaySessionParams, PlayView } from './play.js';
+import {
+  PlayCodeParams,
+  PlayCompleteRequest,
+  PlayOutcome,
+  PlaySession,
+  PlaySessionParams,
+  PlayView,
+} from './play.js';
 import {
   CancelVoucherRequest,
   Redemption,
@@ -659,21 +666,22 @@ export const routes = {
     response: PlaySession,
     errors: [400, 404, 409, 410, 429],
   }),
-  playSpin: defineRoute({
-    id: 'play.spin',
+  playComplete: defineRoute({
+    id: 'play.complete',
     method: 'POST',
-    path: '/v1/public/q/{code}/sessions/{sessionId}/spin',
-    summary: 'Spin: the server decides the outcome once and stores it',
+    path: '/v1/public/q/{code}/sessions/{sessionId}/complete',
+    summary: 'Play: the server decides the outcome once and stores it',
     description:
-      'Naturally idempotent: exactly one outcome per session (unique constraint), so a retry returns the stored outcome and never re-rolls. Demo campaigns decrement simulated stock only.',
+      'Spin the wheel, start revealing the scratch card, or open a box. Send `{}` for games without a pick. Naturally idempotent: exactly one outcome per session (unique constraint), so a retry returns the stored outcome and never re-rolls. Mystery Box needs `choice`, the box opened (422 choice_required or choice_out_of_range); other games refuse one (422 choice_not_allowed). The first valid call decides: a later call with another box gets the stored outcome and its box. Demo campaigns decrement simulated stock only.',
     tags: ['Public play'],
     auth: 'public',
     idempotency: 'natural',
     rateLimit: { limit: 20, ttlSeconds: 60 },
     params: PlaySessionParams,
+    body: PlayCompleteRequest,
     successStatus: 200,
     response: PlayOutcome,
-    errors: [400, 404, 409, 410, 429],
+    errors: [400, 404, 409, 410, 422, 429],
   }),
 
   // ── Staff redemption (staff app at the counter; approvals also from the dashboard) ───────────

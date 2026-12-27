@@ -1,6 +1,6 @@
 import { Controller, Inject, Req, Res } from '@nestjs/common';
 import { generateToken } from '@qbuzz/auth';
-import { routes, type RouteParams, type RouteResponse } from '@qbuzz/contracts';
+import { routes, type RouteBody, type RouteParams, type RouteResponse } from '@qbuzz/contracts';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, type AppConfig } from '../../config/config.js';
 import { deviceCookieName } from '../../common/http.js';
@@ -47,12 +47,13 @@ export class PlayController {
     return this.play.start(params.code, this.readDevice(request));
   }
 
-  @Route(routes.playSpin)
-  spin(
-    @Input('params') params: RouteParams<typeof routes.playSpin>,
+  @Route(routes.playComplete)
+  complete(
+    @Input('params') params: RouteParams<typeof routes.playComplete>,
+    @Input('body') body: RouteBody<typeof routes.playComplete>,
     @Req() request: Request,
-  ): Promise<RouteResponse<typeof routes.playSpin>> {
-    return this.play.spin(params.code, params.sessionId, this.readDevice(request));
+  ): Promise<RouteResponse<typeof routes.playComplete>> {
+    return this.play.complete(params.code, params.sessionId, this.readDevice(request), body.choice);
   }
 
   private readDevice(request: Request): string | undefined {

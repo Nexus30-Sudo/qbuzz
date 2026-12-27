@@ -2,7 +2,9 @@
 
 import type { CampaignAppearance } from '@qbuzz/contracts';
 import { Button } from '@qbuzz/ui';
+import { BoxStage, ScratchStage, type GameOutcome } from '@qbuzz/ui/games';
 import {
+  GAME_COPY,
   PlayStage,
   rotationFor,
   wheelThemeFor,
@@ -17,6 +19,12 @@ export interface PreviewSlice extends StageSlice {
   prizeName: string | null;
 }
 
+/** The game shown in the preview, with what it needs beyond the slices or results. */
+export type PreviewGame =
+  | { type: 'spin-win'; spinDurationMs: number }
+  | { type: 'scratch-win'; revealPercent: number }
+  | { type: 'mystery-box'; boxCount: number };
+
 /** Picks a slice by its chances. Used by the preview only; real results come from the server. */
 export function pickByChance(slices: readonly PreviewSlice[], random: () => number = Math.random) {
   const total = slices.reduce((sum, slice) => sum + Math.max(0, slice.oddsPercent), 0);
@@ -29,20 +37,27 @@ export function pickByChance(slices: readonly PreviewSlice[], random: () => numb
   return slices.length - 1;
 }
 
-/** "Preview on a phone": the customer screen in a phone frame, with a practice spin. */
+const PREVIEW_NOTE = 'Preview only. Real results come from our server.';
+const AGAIN: Record<PreviewGame['type'], string> = {
+  'spin-win': 'Spin again',
+  'scratch-win': 'New card',
+  'mystery-box': 'Play again',
+};
+
+/** "Preview on a phone": the customer screen in a phone frame, with a practice play. */
 export function PhonePreview({
   appearance,
   businessLine,
   title,
   slices,
-  spinDurationMs,
+  game,
   notice,
 }: {
   appearance: CampaignAppearance;
   businessLine: string;
   title: string;
   slices: readonly PreviewSlice[];
-  spinDurationMs: number;
+  game: PreviewGame;
   notice?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,6 +66,9 @@ export function PhonePreview({
   const [phase, setPhase] = useState<StagePhase>('idle');
   const [rotation, setRotation] = useState(0);
   const [result, setResult] = useState<StageResult | null>(null);
+  const [outcome, setOutcome] = useState<GameOutcome | null>(null);
+  // A new round remounts the scratch card or the boxes.
+  const [round, setRound] = useState(0);
 
   function show() {
     setScale(Math.min(1, (window.innerHeight - 112) / 844, (window.innerWidth - 32) / 402));
@@ -62,6 +80,15 @@ export function PhonePreview({
   function reset() {
     setPhase('idle');
     setResult(null);
+    setOutcome(null);
+    setRound((value) => value + 1);
+  }
+
+  function decide(): GameOutcome {
+    const slice = slices[pickByChance(slices)];
+    return slice === undefined || slice.prizeName === null
+      ? { isPrize: false, title: slice?.label ?? 'No prize', note: GAME_COPY[game.type].tomorrow }
+      : { isPrize: true, title: slice.prizeName, note: PREVIEW_NOTE };
   }
 
   function spin() {
@@ -74,20 +101,22 @@ export function PhonePreview({
             sliceIndex: index,
             isPrize: false,
             title: slice.label,
-            note: 'Come back tomorrow for another spin.',
+            note: GAME_COPY['spin-win'].tomorrow,
           }
-        : {
-            sliceIndex: index,
-            isPrize: true,
-            title: slice.prizeName,
-            note: 'Preview only. Real results come from our server.',
-          },
+        : { sliceIndex: index, isPrize: true, title: slice.prizeName, note: PREVIEW_NOTE },
     );
     const pointer = wheelThemeFor(appearance.style, appearance.brand).pointerAngle;
     setRotation((from) => rotationFor(index, slices.length, from, 5, pointer));
     setPhase('spinning');
   }
 
+  const shared = {
+    frame: 'phone' as const,
+    appearance,
+    businessLine,
+    title,
+    ...(notice === undefined ? {} : { notice }),
+  };
   const width = Math.round(390 * scale) + 12;
   return (
     <>
@@ -131,7 +160,7 @@ export function PhonePreview({
               <div className="flex gap-2">
                 {phase === 'done' ? (
                   <Button type="button" size="sm" variant="secondary" onClick={reset}>
-                    Spin again
+                    {AGAIN[game.type]}
                   </Button>
                 ) : null}
                 <Button
@@ -156,22 +185,44 @@ export function PhonePreview({
                   transformOrigin: 'top left',
                 }}
               >
-                <PlayStage
-                  frame="phone"
-                  appearance={appearance}
-                  businessLine={businessLine}
-                  title={title}
-                  slices={slices}
-                  spinDurationMs={spinDurationMs}
-                  phase={phase}
-                  rotation={rotation}
-                  result={result}
-                  canSpin
-                  busy={false}
-                  onSpin={spin}
-                  onSpinEnd={() => setPhase('done')}
-                  {...(notice === undefined ? {} : { notice })}
-                />
+                {game.type === 'scratch-win' ? (
+                  <ScratchStage
+                    key={round}
+                    {...shared}
+                    results={slices}
+                    revealPercent={game.revealPercent}
+                    result={outcome}
+                    canPlay
+                    busy={false}
+                    onPlay={() => setOutcome((current) => current ?? decide())}
+                    onRevealed={() => setPhase('done')}
+                  />
+                ) : game.type === 'mystery-box' ? (
+                  <BoxStage
+                    key={round}
+                    {...shared}
+                    results={slices}
+                    boxCount={game.boxCount}
+                    result={outcome}
+                    canPlay
+                    busy={false}
+                    onPick={() => setOutcome(decide())}
+                    onOpened={() => setPhase('done')}
+                  />
+                ) : (
+                  <PlayStage
+                    {...shared}
+                    slices={slices}
+                    spinDurationMs={game.spinDurationMs}
+                    phase={phase}
+                    rotation={rotation}
+                    result={result}
+                    canSpin
+                    busy={false}
+                    onSpin={spin}
+                    onSpinEnd={() => setPhase('done')}
+                  />
+                )}
               </div>
             </div>
           </div>

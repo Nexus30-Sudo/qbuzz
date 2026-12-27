@@ -23,9 +23,19 @@ export interface ResolveContext {
   hasStock: (prizeId: string) => boolean;
 }
 
+/**
+ * What every chance game reveals: the result the server picked (a wheel slice, a scratch card's
+ * result, what is in the box), its position in the configured list, and the result drawn before
+ * any out-of-stock fallback.
+ */
+export interface ResultDisplay {
+  resultId: string;
+  resultIndex: number;
+  drawnResultId: string;
+}
+
 export interface AssignedOutcome {
-  /** Game-specific display result, e.g. the wheel slice to stop on. */
-  display: Record<string, unknown>;
+  display: ResultDisplay;
   prizeId: string | null;
   fallbackApplied: boolean;
 }
@@ -49,6 +59,12 @@ export interface GameDefinition<TConfig = unknown> {
   publicView(config: TConfig): Record<string, unknown>;
   /** Required for assigned-chance games. */
   assignOutcome?(config: TConfig, context: ResolveContext): AssignedOutcome;
+  /**
+   * For games where the customer picks one of several things before the reveal (Mystery Box: a
+   * box). The platform requires a pick between 0 and this count minus one and stores it; the pick
+   * never changes the outcome, which the server assigns either way (plan §4). Absent: no pick.
+   */
+  choiceCount?(config: TConfig): number;
 }
 
 /** Parses then semantically validates a config. */

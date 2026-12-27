@@ -8,6 +8,7 @@ import {
   type CampaignAction,
   type CampaignStatus,
   type CreateCampaignRequest,
+  type GameType,
   type UpdateCampaignRequest,
 } from '@qbuzz/contracts';
 import {
@@ -18,7 +19,6 @@ import {
   qrCodes,
   type Transaction,
 } from '@qbuzz/db';
-import { spinWin } from '@qbuzz/games';
 import { and, asc, count, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { toPage } from '../../common/mappers.js';
@@ -26,7 +26,7 @@ import { problem } from '../../common/problem.js';
 import { RequestContext, type TenantState } from '../../common/request-context.js';
 import { AuditService } from '../../core/audit.service.js';
 import { assertActiveLocations } from '../team/location-scope.js';
-import { buildSpinWin, readSpinWinConfig } from './spin-win-setup.js';
+import { buildGame, readGame, SETUP_FIELD, type GameSetup } from './game-setup.js';
 
 type CampaignBody = z.input<typeof Campaign>;
 type CampaignRow = typeof campaigns.$inferSelect;
@@ -95,29 +95,93 @@ function assertWindow(startsAt: Date | null, endsAt: Date | null): void {
   }
 }
 
+/** The campaign's game settings, under the game's own name. */
+function gameView(row: CampaignRow) {
+  const game = readGame(row);
+  switch (game.gameType) {
+    case 'spin-win':
+      return {
+        gameType: game.gameType,
+        spinWin: {
+          slices: game.config.slices,
+          fallbackSliceId: game.config.fallbackSliceId,
+          spinDurationMs: game.config.spinDurationMs,
+        },
+      };
+    case 'scratch-win':
+      return {
+        gameType: game.gameType,
+        scratchWin: {
+          results: game.config.results,
+          fallbackResultId: game.config.fallbackResultId,
+          revealPercent: game.config.revealPercent,
+        },
+      };
+    case 'mystery-box':
+      return {
+        gameType: game.gameType,
+        mysteryBox: {
+          results: game.config.results,
+          fallbackResultId: game.config.fallbackResultId,
+          boxCount: game.config.boxCount,
+        },
+      };
+  }
+}
+
+/** A new campaign's settings, from the field that matches its game. */
+function setupOf(input: CreateCampaignRequest): GameSetup {
+  switch (input.gameType) {
+    case 'spin-win':
+      return { gameType: input.gameType, setup: input.spinWin };
+    case 'scratch-win':
+      return { gameType: input.gameType, setup: input.scratchWin };
+    case 'mystery-box':
+      return { gameType: input.gameType, setup: input.mysteryBox };
+  }
+}
+
+/** New settings for a draft, if sent. Settings for another game are refused: the game cannot change. */
+function changedSetupOf(gameType: GameType, input: UpdateCampaignRequest): GameSetup | undefined {
+  const others = (Object.keys(SETUP_FIELD) as GameType[]).filter(
+    (type) => type !== gameType && input[SETUP_FIELD[type]] !== undefined,
+  );
+  if (others.length > 0) {
+    throw problem.validation(
+      others.map((type) => ({
+        path: `body.${SETUP_FIELD[type]}`,
+        message: `This campaign's game cannot change; send its settings as ${SETUP_FIELD[gameType]}`,
+        code: 'game_mismatch',
+      })),
+    );
+  }
+  switch (gameType) {
+    case 'spin-win':
+      return input.spinWin === undefined ? undefined : { gameType, setup: input.spinWin };
+    case 'scratch-win':
+      return input.scratchWin === undefined ? undefined : { gameType, setup: input.scratchWin };
+    case 'mystery-box':
+      return input.mysteryBox === undefined ? undefined : { gameType, setup: input.mysteryBox };
+  }
+}
+
 function toCampaign(
   row: CampaignRow,
   prizes: PrizeRow[],
   stats: { plays: number; wins: number } | undefined,
 ): CampaignBody {
-  const config = readSpinWinConfig(row.config);
   return {
     id: row.id,
     tenantId: row.tenantId,
     locationId: row.locationId,
     name: row.name,
-    gameType: row.gameType,
+    ...gameView(row),
     status: row.status,
     demoMode: row.demoMode,
     startsAt: iso(row.startsAt),
     endsAt: iso(row.endsAt),
     publishedAt: iso(row.publishedAt),
     endedAt: iso(row.endedAt),
-    spinWin: {
-      slices: config.slices,
-      fallbackSliceId: config.fallbackSliceId,
-      spinDurationMs: config.spinDurationMs,
-    },
     prizes: prizes.map((prize) => ({
       id: prize.id,
       name: prize.name,
@@ -187,7 +251,7 @@ export class CampaignsService {
     assertWindow(startsAt, endsAt);
 
     const id = newId();
-    const built = buildSpinWin(input.spinWin, { tenantId, campaignId: id });
+    const built = buildGame(setupOf(input), { tenantId, campaignId: id });
     const [row] = await tx
       .insert(campaigns)
       .values({
@@ -195,8 +259,8 @@ export class CampaignsService {
         tenantId,
         locationId: input.locationId,
         name: input.name,
-        gameType: 'spin-win',
-        gameSchemaVersion: spinWin.schemaVersion,
+        gameType: input.gameType,
+        gameSchemaVersion: built.schemaVersion,
         config: built.config,
         appearance: normaliseAppearance(input.appearance ?? DEFAULT_APPEARANCE),
         startsAt,
@@ -211,7 +275,7 @@ export class CampaignsService {
       targetType: 'campaign',
       targetId: id,
       locationId: input.locationId,
-      metadata: { gameType: 'spin-win', slices: built.config.slices.length },
+      metadata: { gameType: input.gameType, results: built.size },
     });
     await this.audit.publish({
       type: 'campaign.created',
@@ -223,7 +287,7 @@ export class CampaignsService {
     return this.decorateOne(tx, tenantId, row);
   }
 
-  /** Drafts only; sending spinWin replaces the wheel and its demo prizes. */
+  /** Drafts only; sending the game's settings replaces them and their demo prizes. */
   async update(
     campaignId: string,
     expectedVersion: number,
@@ -265,10 +329,11 @@ export class CampaignsService {
     if (input.endsAt !== undefined) changes.endsAt = endsAt;
 
     let prizes: (typeof campaignPrizes.$inferInsert)[] | undefined;
-    if (input.spinWin !== undefined) {
-      const built = buildSpinWin(input.spinWin, { tenantId, campaignId });
+    const setup = changedSetupOf(current.gameType, input);
+    if (setup !== undefined) {
+      const built = buildGame(setup, { tenantId, campaignId });
       changes.config = built.config;
-      changes.gameSchemaVersion = spinWin.schemaVersion;
+      changes.gameSchemaVersion = built.schemaVersion;
       prizes = built.prizes;
     }
 

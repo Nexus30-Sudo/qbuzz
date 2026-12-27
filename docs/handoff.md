@@ -1,6 +1,6 @@
 # Hand-off notes
 
-Last updated: 27 Dec 2026 (Sprint 2, part 2). Read with [AGENTS.md](../AGENTS.md).
+Last updated: 27 Dec 2026 (Sprint 3). Read with [AGENTS.md](../AGENTS.md).
 
 ## State in one paragraph
 
@@ -29,8 +29,14 @@ Sprint 2, part 2 is on the same branch and PR (#4): the dashboard has a Rewards 
 the accounts, vouchers list with code search, cancelling an unused voucher, undo requests for finance and owners), a
 cancelled voucher shows as cancelled to the customer and at the counter, and the counter installs on phones from the
 browser once it is hosted (D-031 to D-033). The owner decided how customers will join campaigns: open with no details,
-or a WhatsApp, SMS or e-mail code, with open allowed for real prizes (D-034). That design is mocked up on the canvas,
-waiting for approval.
+or a WhatsApp, SMS or e-mail code, with open allowed for real prizes (D-034). That design is mocked up on the canvas;
+the owner then set it aside for now (D-036).
+
+Sprint 3 is stacked on PR #4 (PR #5, branch `feat/QB-114-scratch-and-mystery-box`): Scratch & Win (G02) and Mystery Box
+(G04) work like the wheel (settings checked on save, odds without prize ids, one decision, a voucher with every win,
+stock never oversold), and one `/complete` call finishes every game (D-037, D-038, ADR 0011 amendment). The owner
+approved the seven screens and they are built (D-039): scratching the card or Reveal it all, picking and opening a box,
+the game picker and each game's settings, in all seven styles (`@qbuzz/ui/games`).
 
 ## Where things are
 
@@ -57,9 +63,9 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 | Edit with concurrency | `ifMatch: true` on the route; `version` column; conditional UPDATE |
 | Pre-tenant lookup by token | Narrow `SECURITY DEFINER` function returning ids (see `app.find_invitation_by_token`) |
 | Background work | Register an idempotent handler in `apps/worker/src/handlers.ts` |
-| New game | `packages/games/src/<type>/definition.ts` implementing `GameDefinition`; register in `createGameRegistry()` |
+| New game | `packages/games/src/<type>/definition.ts` implementing `GameDefinition` (`choiceCount` if the customer picks); register in `createGameRegistry()`; add the type to `GAME_TYPES` (check-constraint migration), `GameType` and the unions in `packages/contracts/src/campaigns.ts` and `play.ts`, and to `apps/api/src/modules/campaigns/game-setup.ts` |
 | UI | `@qbuzz/ui` components; `useSession()`/`useResource()`; `api` client from `lib/api.ts` |
-| Customer game screen | `PlayStage` and `SpinWheel` from `@qbuzz/ui/spin-wheel`; styles in `themes.ts`, resolved with `wheelThemeFor()`/`stageThemeFor()` (add a style = theme entry + check-constraint migration + design review) |
+| Customer game screen | `PlayStage` and `SpinWheel` from `@qbuzz/ui/spin-wheel`; `ScratchStage` and `BoxStage` from `@qbuzz/ui/games` (card and box colours in `games/themes.ts`); page styles in `themes.ts`, resolved with `wheelThemeFor()`/`stageThemeFor()` (add a style = theme entry + card and box colours + check-constraint migration + design review); words per game in `GAME_COPY` |
 | New UI | Mock it up in the design canvas and get the owner's approval before building (D-021) |
 | Tests | `startHarness()` + `seedWorld()` in `apps/api/test/helpers/harness.ts`; `createTestDatabase()` for DB tests |
 
@@ -70,8 +76,8 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 2. Trademark/domain check for "QBUZZ" (R-01).
 3. Hosting (DEP-02): the owner said "not yet" on 27 Dec (D-035). It blocks testing on real phones, installing the
    counter, Dockerfiles/staging (QB-020), backups and monitoring.
-4. Approve the mockup for how customers join a campaign and for going live with real prizes (D-034, QB-129/QB-130).
-   For the code options the owner needs accounts: WhatsApp Business (Meta), DLT registration for SMS, an e-mail
+4. Set aside for now (D-036): how customers join a campaign and going live with real prizes (D-034, QB-129/QB-130).
+   When it resumes, the code options need accounts: WhatsApp Business (Meta), DLT registration for SMS, an e-mail
    service (GAP-01, DEP-03).
 5. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04; engineering's default is D-028),
    retention periods (GAP-05), device matrix (GAP-07), session lifetimes (D-018), CI trigger policy (D-019), voucher
@@ -88,8 +94,11 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
 - Branch protection is off. Claude sessions cannot change it (the GitHub proxy blocks that API), and GitHub Free does
   not offer it for private repositories (needs Pro, Team or Enterprise). `main` is protected by convention only (R-11).
-- Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). Real prizes wait for
-  the join-options screens (D-034).
+- Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). Real prizes are set
+  aside for now (D-036).
+- Scratching was tested with mouse strokes in headless Chrome, not yet with fingers on real phones (needs hosting).
+- A business cannot upload its own picture for the scratch card yet: the card follows the campaign's style (needs
+  file storage once hosted).
 - No APK. The counter installs from the browser, and only from an https address, so not until it is hosted (D-033).
 - The CSV downloads are built in the browser from pages of 500 rows (up to 100,000 rows a file); very large exports
   would move to the worker later.
@@ -103,11 +112,11 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 
 ## Next tasks (in order)
 
-1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles) and PR #4 (vouchers and redemption);
-   fix anything the reviews find.
-2. Merge PR #1, then #2, #3 and #4 in order (GitHub retargets each to the branch below once that one is merged and
+1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption) and
+   PR #5 (Scratch & Win and Mystery Box, server); fix anything the reviews find.
+2. Merge PR #1, then #2, #3, #4 and #5 in order (GitHub retargets each to the branch below once that one is merged and
    deleted).
-3. Once the owner approves the join-options mockup: build open campaigns with real prizes first (no provider needed),
-   then the WhatsApp, SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
-4. Once hosted: try the counter on real phones (Android and iPhone camera scan, installing) before a pilot.
+3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
+   SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
+4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
 5. Then QB-111 (budget ledger, reservations), MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.

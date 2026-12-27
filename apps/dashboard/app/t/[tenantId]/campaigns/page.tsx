@@ -5,7 +5,13 @@ import { Alert, Badge, Button, Card, EmptyState, PageHeader, Skeleton } from '@q
 import { useResource, useSession } from '@qbuzz/ui/session';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { STATUS_LABELS, STATUS_TONES, type Campaign, type Page } from '../../../../lib/campaigns';
+import {
+  GAME_NAMES,
+  STATUS_LABELS,
+  STATUS_TONES,
+  type Campaign,
+  type Page,
+} from '../../../../lib/campaigns';
 
 export default function CampaignsPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -62,7 +68,7 @@ export default function CampaignsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-ink">{campaign.name}</p>
                     <p className="text-sm text-ink-muted">
-                      {['Spin & Win', locationName(campaign.locationId)]
+                      {[GAME_NAMES[campaign.gameType], locationName(campaign.locationId)]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>

@@ -1,6 +1,7 @@
 import {
   Global,
   Inject,
+  Logger,
   Module,
   type DynamicModule,
   type OnApplicationShutdown,
@@ -33,6 +34,9 @@ export class DatabaseModule {
             createPool(config.databaseUrl, {
               max: config.databasePoolMax,
               applicationName: 'qbuzz-api',
+              onIdleError: (error) => {
+                new Logger('Database').warn(`Idle database connection closed: ${error.message}`);
+              },
             }),
         },
         { provide: DB, useFactory: (pool: pg.Pool) => createDatabase(pool), inject: [PG_POOL] },

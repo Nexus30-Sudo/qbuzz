@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { hashToken } from '@qbuzz/auth';
 import {
+  PublicResult,
   PublicSlice,
   type CampaignAvailability,
   type PlayOutcome,
@@ -20,13 +21,13 @@ import {
   tenants,
   type Transaction,
 } from '@qbuzz/db';
-import { spinWin } from '@qbuzz/games';
+import { createGameRegistry, mysteryBox, scratchWin, spinWin } from '@qbuzz/games';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { problem } from '../../common/problem.js';
 import { RequestContext } from '../../common/request-context.js';
 import { readAppearance } from '../campaigns/campaigns.service.js';
-import { readSpinWinConfig } from '../campaigns/spin-win-setup.js';
+import { readGame } from '../campaigns/game-setup.js';
 import { VouchersService, type IssuedRewardRow } from '../rewards/vouchers.service.js';
 
 type PlayViewBody = z.input<typeof PlayView>;
@@ -36,10 +37,57 @@ type CampaignRow = typeof campaigns.$inferSelect;
 type SessionRow = typeof gameSessions.$inferSelect;
 
 const AssignedDisplay = z.object({
-  sliceId: z.string(),
-  sliceIndex: z.int().min(0),
-  drawnSliceId: z.string(),
+  resultId: z.string(),
+  resultIndex: z.int().min(0),
+  drawnResultId: z.string(),
 });
+
+/** Every game version the platform can still play; a campaign plays the version it was saved with. */
+const games = createGameRegistry();
+
+/** The customer's view of a campaign's game: odds and labels, never prize ids. Empty for drafts. */
+function publicGame(campaign: CampaignRow): PlayViewBody['game'] {
+  const draft = campaign.status === 'draft';
+  const game = readGame(campaign);
+  switch (game.gameType) {
+    case 'spin-win':
+      return {
+        type: game.gameType,
+        spinDurationMs: game.config.spinDurationMs,
+        slices: draft ? [] : z.array(PublicSlice).parse(spinWin.publicView(game.config).slices),
+      };
+    case 'scratch-win':
+      return {
+        type: game.gameType,
+        revealPercent: game.config.revealPercent,
+        results: draft
+          ? []
+          : z.array(PublicResult).parse(scratchWin.publicView(game.config).results),
+      };
+    case 'mystery-box':
+      return {
+        type: game.gameType,
+        boxCount: game.config.boxCount,
+        results: draft
+          ? []
+          : z.array(PublicResult).parse(mysteryBox.publicView(game.config).results),
+      };
+  }
+}
+
+/** A pick is required exactly when the game offers one (Mystery Box), and must be one on offer. */
+function checkChoice(count: number | undefined, choice: number | undefined): void {
+  const refuse = (code: string, message: string) =>
+    problem.validation([{ path: 'body.choice', message, code }], 'Choose again.');
+  if (count === undefined) {
+    if (choice !== undefined) throw refuse('choice_not_allowed', 'This game has nothing to pick');
+    return;
+  }
+  if (choice === undefined) throw refuse('choice_required', 'Pick one of the boxes');
+  if (choice >= count) {
+    throw refuse('choice_out_of_range', `Pick a box from 0 to ${String(count - 1)}`);
+  }
+}
 
 const NOT_LIVE: Record<Exclude<CampaignAvailability, 'live'>, string> = {
   not_started: 'This campaign has not started yet.',
@@ -95,9 +143,6 @@ export class PlayService {
     const resolved = await this.resolve(tx, code);
     const { campaign, location } = resolved;
     const now = new Date();
-    const config = readSpinWinConfig(campaign.config);
-    const publicView = spinWin.publicView(config);
-    const slices = campaign.status === 'draft' ? [] : z.array(PublicSlice).parse(publicView.slices);
 
     let play: PlaySessionBody | null = null;
     if (deviceToken !== undefined) {
@@ -132,7 +177,7 @@ export class PlayService {
         endsAt: campaign.endsAt?.toISOString() ?? null,
         demoMode: campaign.demoMode,
       },
-      game: { type: 'spin-win', spinDurationMs: config.spinDurationMs, slices },
+      game: publicGame(campaign),
       appearance: readAppearance(campaign.appearance),
       play,
       vouchers: vouchers.map((voucher) => this.vouchers.toCustomer(voucher, now)),
@@ -182,13 +227,16 @@ export class PlayService {
   }
 
   /**
-   * Decides the outcome exactly once. Lock order: session row, then the campaign's prize rows (by
-   * id), so concurrent spins on one campaign serialise on stock and can never oversell it.
+   * Decides the outcome exactly once, for every chance game: the wheel's slice, the scratch card's
+   * result or what is in the opened box. The box the customer picks is stored but never read by the
+   * draw. Lock order: session row, then the campaign's prize rows (by id), so concurrent plays on one
+   * campaign serialise on stock and can never oversell it.
    */
-  async spin(
+  async complete(
     code: string,
     sessionId: string,
     deviceToken: string | undefined,
+    choice: number | undefined,
   ): Promise<PlayOutcomeBody> {
     const device = this.requireDevice(deviceToken);
     const tx = RequestContext.tx();
@@ -213,15 +261,25 @@ export class PlayService {
     // Another device's session (or a forged id) looks exactly like a missing one.
     if (session === undefined) throw problem.notFound('session');
 
+    // The first valid call decides; a retry, or a later pick of another box, gets the stored result.
     const stored = await this.findOutcome(tx, tenantId, session.id);
     if (stored !== undefined) return this.outcomeView(tx, stored);
+
+    const definition = games.get(campaign.gameType, campaign.gameSchemaVersion);
+    if (definition?.assignOutcome === undefined) {
+      throw new Error(
+        `No playable game ${campaign.gameType}@${String(campaign.gameSchemaVersion)}`,
+      );
+    }
+    const config = definition.configSchema.parse(campaign.config);
+    checkChoice(definition.choiceCount?.(config), choice);
 
     const now = new Date();
     this.assertLive(campaign, now);
     if (session.playDate !== localDate(resolved.location.timezone, now)) {
       throw problem.gone(
         'session_expired',
-        'That spin was for an earlier day. Scan the code again to play today.',
+        'That game was for an earlier day. Scan the code again to play today.',
       );
     }
 
@@ -233,9 +291,7 @@ export class PlayService {
       .for('update');
     const stock = new Map(prizes.map((prize) => [prize.id, prize]));
 
-    if (spinWin.assignOutcome === undefined) throw new Error('Spin & Win must assign outcomes');
-    const config = readSpinWinConfig(campaign.config);
-    const assigned = spinWin.assignOutcome(config, {
+    const assigned = definition.assignOutcome(config, {
       random: cryptoRandom,
       hasStock: (prizeId) => (stock.get(prizeId)?.stockRemaining ?? 0) > 0,
     });
@@ -268,9 +324,10 @@ export class PlayService {
         tenantId,
         sessionId: session.id,
         campaignId: campaign.id,
-        sliceId: display.sliceId,
-        sliceIndex: display.sliceIndex,
-        drawnSliceId: display.drawnSliceId,
+        sliceId: display.resultId,
+        sliceIndex: display.resultIndex,
+        drawnSliceId: display.drawnResultId,
+        choice: choice ?? null,
         fallbackApplied: assigned.fallbackApplied,
         prizeId: prize?.id ?? null,
         prizeName: prize?.name ?? null,
@@ -385,8 +442,9 @@ export class PlayService {
     now: Date,
   ): PlayOutcomeBody {
     return {
-      sliceId: row.sliceId,
-      sliceIndex: row.sliceIndex,
+      resultId: row.sliceId,
+      resultIndex: row.sliceIndex,
+      choice: row.choice,
       isPrize: row.prizeId !== null,
       prizeName: row.prizeName,
       demo: row.demo,

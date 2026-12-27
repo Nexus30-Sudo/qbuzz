@@ -117,3 +117,58 @@
     opacity: calc(var(--qbz-opacity, 1) * 0.3);
   }
 }
+
+/* Mystery Box: closed boxes bob gently, the tapped one wobbles while the server answers, then the lid
+   flies off and the result rises out of the box in front of light rays. Reduced motion: none. */
+@keyframes qbz-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes qbz-box-shake {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes qbz-lid-off {
+  0% {
+    transform: translate(54%, 196%) rotate(0deg) scale(1.08);
+  }
+  35% {
+    transform: translate(40%, 110%) rotate(-8deg) scale(1);
+  }
+  100% {
+    transform: rotate(-20deg) scale(0.72);
+  }
+}
+@keyframes qbz-prize-rise {
+  from {
+    opacity: 0;
+    transform: translateY(45%) scale(0.6) rotate(0deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-3deg);
+  }
+}
+@keyframes qbz-rays-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

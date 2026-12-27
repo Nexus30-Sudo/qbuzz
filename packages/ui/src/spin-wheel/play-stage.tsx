@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { cn } from '../cn';
 import { Confetti, createCelebrationSounds, vibrate } from './celebration';
+import { GAME_COPY, PLAY_RULES, type ChanceRow } from './copy';
 import { SpinWheel, type WheelSlice } from './spin-wheel';
 import { stageDecor } from './stage';
 import { stageThemeFor, wheelThemeFor, type StageTheme } from './themes';
@@ -60,13 +61,13 @@ export interface PlayStageProps {
   frame?: 'page' | 'phone';
 }
 
-export const PLAY_RULES =
-  'Free promotional game: no purchase, payment or bet is needed, and nothing can be cashed out. One spin per phone per day. Our server decides the result when you tap Spin; when a prize runs out, the wheel lands on a no-prize slice instead.';
+export { PLAY_RULES };
 
 const JAKARTA = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
 const SOUND_KEY = 'qbz-sound';
 
-function readSoundPreference(): boolean {
+/** Whether this phone has sound on for the games (customers can mute; remembered). */
+export function readSoundPreference(): boolean {
   try {
     return typeof window === 'undefined' || window.localStorage.getItem(SOUND_KEY) !== 'off';
   } catch {
@@ -74,7 +75,7 @@ function readSoundPreference(): boolean {
   }
 }
 
-function saveSoundPreference(on: boolean): void {
+export function saveSoundPreference(on: boolean): void {
   try {
     window.localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
   } catch {
@@ -103,6 +104,8 @@ export interface StageBackdropProps {
   behind?: ReactNode;
   /** Layers above the content (confetti, dialogs). */
   front?: ReactNode;
+  /** No twinkling decoration (the new games' "Twinkling lights" turned off). */
+  still?: boolean;
   children: ReactNode;
 }
 
@@ -112,6 +115,7 @@ export function StageBackdrop({
   frame = 'page',
   behind,
   front,
+  still = false,
   children,
 }: StageBackdropProps) {
   const { style, brand } = appearance;
@@ -130,7 +134,9 @@ export function StageBackdrop({
             key={i}
             className={cn(
               'absolute block',
-              item.twinkle && 'motion-safe:animate-[qbz-twinkle_2.4s_ease-in-out_infinite]',
+              item.twinkle &&
+                !still &&
+                'motion-safe:animate-[qbz-twinkle_2.4s_ease-in-out_infinite]',
             )}
             style={
               {
@@ -180,13 +186,17 @@ export function closeStageSheet(sheet: RefObject<HTMLDialogElement | null>): voi
   else dialog.removeAttribute('open');
 }
 
-/** Bottom sheet listing every slice's chance, and the rules of the game. */
+/** Bottom sheet listing every slice's (or result's) chance, and the rules of the game. */
 export function ChancesSheet({
   slices,
   sheet,
+  rules = PLAY_RULES,
+  caption = GAME_COPY['spin-win'].chancesCaption,
 }: {
-  slices: readonly StageSlice[];
+  slices: readonly ChanceRow[];
   sheet: RefObject<HTMLDialogElement | null>;
+  rules?: string;
+  caption?: string;
 }) {
   const sheetTitle = useId();
   return (
@@ -221,7 +231,7 @@ export function ChancesSheet({
           </button>
         </div>
         <table className="mt-2.5 w-full text-[15px]">
-          <caption className="sr-only">Chance of landing on each slice</caption>
+          <caption className="sr-only">{caption}</caption>
           <tbody>
             {slices.map((slice) => (
               <tr key={slice.id} className="border-b border-line last:border-0">
@@ -235,7 +245,7 @@ export function ChancesSheet({
             ))}
           </tbody>
         </table>
-        <p className="mt-3 text-[13px] leading-normal text-ink-muted">{PLAY_RULES}</p>
+        <p className="mt-3 text-[13px] leading-normal text-ink-muted">{rules}</p>
       </div>
     </dialog>
   );

@@ -79,6 +79,8 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 | Staff abusing undo | Redeem, undo, redeem again | Undo needs an approver at that branch; cashier requests wait for approval; self-approved undos flagged; all audited; records never deleted or edited (column grants, triggers); finance downloads every redemption with undone ones marked | ✅ tested. Remaining: alerts on unusual undo counts |
 | A voucher code shared online | A code posted on a coupon group is redeemed by others | Owner or admin finds it by its code and cancels it (final, audited, reason kept); the counter refuses it with 410; a database trigger keeps it cancelled | ✅ tested |
 | Spreadsheet formula injection | A prize name or note typed as `=HYPERLINK(...)` runs when finance opens the CSV | Any cell that starts with `=`, `+`, `-`, `@`, tab or CR is prefixed with an apostrophe; quotes doubled | ✅ unit tested |
+| Choosing the winning box | A script opens box after box, or many at once, hoping one holds a prize | The box is stored but never read by the draw; one outcome per session; the first valid call decides and later calls get the stored result | ✅ tested (8 taps at once on different boxes → one outcome, one voucher) |
+| Reading the result before playing | A customer inspects the page to see what the card or a box holds | The play view carries odds and labels only, never prize ids or a result; the result exists only after `/complete` | ✅ tested |
 | Downloads leaking data | Someone exports reward data they should not see | Finance, owner and admin only; members limited to some branches get only those branches; never voucher codes; each download audited with its period | ✅ tested |
 
 ## Abuse cases for later phases (plan §10)

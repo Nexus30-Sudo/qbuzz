@@ -19,3 +19,20 @@ re-weighted.
 
 ## Consequences
 Adding a game is adding a definition plus renderer; the 18-entry catalogue is tracked in code with honest status.
+
+## Amendment — 27 Dec 2026: three chance games on one flow (QB-114, D-037, D-038)
+
+- G02 Scratch & Win and G04 Mystery Box are definitions like G01: integer odds totalling 10,000 basis points, one
+  `cryptoRandom` draw, the declared no-prize fallback when the drawn prize is out of stock, never a re-roll. The shared
+  checks (unique ids, odds total, no-prize fallback, a winnable prize) live in `validateChanceSlots`.
+- `AssignedOutcome.display` is game-neutral: `{ resultId, resultIndex, drawnResultId }`. In the database,
+  `game_outcomes.slice_id`, `slice_index` and `drawn_slice_id` keep their names and hold the result for every game.
+- A game where the customer picks something declares `choiceCount(config)`. The pick is stored in
+  `game_outcomes.choice` (0–7) and never passed to `assignOutcome`, so it cannot change the result. The first valid
+  call decides; later calls, whatever they pick, get the stored outcome.
+- One public route finishes every chance game: `POST /v1/public/q/{code}/sessions/{sessionId}/complete` with `{}` or
+  `{ "choice": n }`. Mystery Box needs a choice on offer (422 `choice_required`, `choice_out_of_range`); other games
+  refuse one (422 `choice_not_allowed`).
+- Campaign contracts are unions by `gameType`, with settings under the game's name. Play looks the definition up in the
+  registry by `game_type` and `game_schema_version`, so a saved campaign keeps the rules it was checked against.
+

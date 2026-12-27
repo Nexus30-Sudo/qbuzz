@@ -29,16 +29,32 @@ export const PublicSlice = z
   .meta({ id: 'PublicSlice' });
 export type PublicSlice = z.infer<typeof PublicSlice>;
 
+/** A Scratch & Win or Mystery Box result as the customer may see it before playing (no prize ids). */
+export const PublicResult = z
+  .object({
+    id: z.string(),
+    label: z.string(),
+    accessibleLabel: z.string(),
+    /** Disclosed odds, e.g. 12.5 for 12.5%. */
+    oddsPercent: z.number(),
+    isPrize: z.boolean(),
+  })
+  .meta({ id: 'PublicResult' });
+export type PublicResult = z.infer<typeof PublicResult>;
+
 export const PlayOutcome = z
   .object({
-    sliceId: z.string(),
-    sliceIndex: z.int(),
+    /** What the server picked: the wheel slice, the card's result or what is in the box. */
+    resultId: z.string(),
+    resultIndex: z.int(),
+    /** Mystery Box: the box the customer opened (0-based); null for games without a pick. */
+    choice: z.int().nullable(),
     isPrize: z.boolean(),
     prizeName: z.string().nullable(),
     /** Demo outcomes come with demo vouchers: practice only, not real rewards. */
     demo: z.boolean(),
     decidedAt: Timestamp,
-    /** The voucher for a win; null when the slice carried no prize. */
+    /** The voucher for a win; null when the result carried no prize. */
     voucher: CustomerVoucher.nullable(),
   })
   .meta({ id: 'PlayOutcome' });
@@ -67,12 +83,31 @@ export const PlayView = z
       endsAt: Timestamp.nullable(),
       demoMode: z.boolean(),
     }),
-    game: z.object({
-      type: z.literal('spin-win'),
-      spinDurationMs: z.int(),
-      /** Empty until the campaign is published. */
-      slices: z.array(PublicSlice),
-    }),
+    /** The campaign's game; its list of slices or results is empty until the campaign is published. */
+    game: z.discriminatedUnion('type', [
+      z
+        .object({
+          type: z.literal('spin-win'),
+          spinDurationMs: z.int(),
+          slices: z.array(PublicSlice),
+        })
+        .meta({ id: 'PublicSpinWin' }),
+      z
+        .object({
+          type: z.literal('scratch-win'),
+          /** Scratching this share of the card reveals the rest; a tap reveals it all. */
+          revealPercent: z.int(),
+          results: z.array(PublicResult),
+        })
+        .meta({ id: 'PublicScratchWin' }),
+      z
+        .object({
+          type: z.literal('mystery-box'),
+          boxCount: z.int(),
+          results: z.array(PublicResult),
+        })
+        .meta({ id: 'PublicMysteryBox' }),
+    ]),
     /** Wheel style and celebration effects chosen by the business. */
     appearance: CampaignAppearance,
     /** Today's session for this device, if any (lets the page resume after a reload). */
@@ -82,3 +117,9 @@ export const PlayView = z
   })
   .meta({ id: 'PlayView' });
 export type PlayView = z.infer<typeof PlayView>;
+
+/** Mystery Box needs the box the customer opened; other games send nothing. */
+export const PlayCompleteRequest = z
+  .object({ choice: z.int().min(0).max(7).optional() })
+  .meta({ id: 'PlayCompleteRequest' });
+export type PlayCompleteRequest = z.infer<typeof PlayCompleteRequest>;

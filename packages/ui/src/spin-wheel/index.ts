@@ -17,12 +17,15 @@ export {
   wedgePath,
   type WheelSlice as LegacyWheelSlice,
 } from './geometry';
+export { GAME_COPY, type ChanceRow, type GameCopy } from './copy';
 export {
   ChancesSheet,
   closeStageSheet,
   openStageSheet,
   PLAY_RULES,
   PlayStage,
+  readSoundPreference,
+  saveSoundPreference,
   StageBackdrop,
   stageChipStyle,
   stageTitleFont,

@@ -2,6 +2,43 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-27 — Scratch & Win and Mystery Box screens built (owner approved the mockups)
+
+**Summary:** The owner approved the seven mockups ("Yes build"), so they are built. Customers scratch the card with a
+finger (or tap Reveal it all); the server decides at the first touch and the card clears once 60% (or the campaign's
+share) is scratched. In Mystery Box they pick one of 3 to 8 boxes; it wobbles while the server answers, then the lid
+flies off and the result rises out. A win leads to the usual voucher. Owners choose the game when they create a
+campaign, then set its results, when the card clears or how many boxes, and its style; the style page and the phone
+preview work for every game. All seven styles have their own card and box colours. Added to PR #5.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks; 205 unit tests (ui 106, contracts 29, games 20, dashboard 14, auth 10, game-sdk 9, staff 9, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 138 pass: api 113, db 20, worker 5 |
+| Browser run (production builds, phone size and 1280 wide) | the owner creates Scratch & Win (default results at 100%, 60% recommended, Royal Gold, phone preview with Reveal it all) and Mystery Box (5 boxes); customers: one play call at the first touch (`{}`), drag strokes past 60% clear the card, "You won", Show my voucher; the next phone gets the fallback once the last prize is gone and its card stays scratched after a reload; box 3 is sent as choice 2 and opens with the prize; Neon Carnival card and Festive Marigold boxes; the wheel still spins |
+| Console | no errors except the expected 401 from the sign-in page's session check |
+
+## 2026-12-27 — Scratch & Win and Mystery Box: server side; screens mocked up
+
+**Summary:** The owner set the join options and real prizes aside and asked to move on (D-036), so the next item in the
+plan started: more game modules. Scratch & Win (G02) and Mystery Box (G04) now work on the server exactly like the
+wheel: the business saves the game with its odds and prizes, customers see the odds but never prize ids, the server
+decides once, a win issues a voucher and stock is never oversold. In Mystery Box the box the customer opens is kept
+for the record but never changes the result (D-038). One `/complete` call now finishes every game (D-037). The
+customer and dashboard screens for the new games are mocked up for the owner's approval; until then those campaigns
+show "This game opens soon". The tests also found that a database connection closed by the server could stop the API
+or worker; fixed. New PR #5, stacked on PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks; 182 unit tests (ui 89, contracts 29, games 20, auth 10, game-sdk 9, staff 9, dashboard 8, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 138 pass: api 113 (11 new), db 20 (1 new), worker 5 |
+| `pnpm openapi:check` | up to date (`/complete` replaces `/spin`; campaign and play view unions by game) |
+| Migration 0008 on the existing local database | applied over earlier data; the demo seed ran again |
+| The pool fix | the new test fails without the fix (the same uncaught error seen once in the API run) and passes with it |
+| Browser run (production builds) | the wheel spins through `/complete` and shows the voucher, also after a reload; a Scratch & Win campaign shows "This game opens soon"; the dashboard lists its results under "Result", names the game in the list and on the page, and keeps the wheel style card for the wheel only |
+| Console | no errors except the expected 401 from the sign-in page's session check |
+
 ## 2026-12-27 — Rewards for owners and finance; the counter installs on phones
 
 **Summary:** The owner asked to finish the open items and where the installable app is. Six new screens were mocked up

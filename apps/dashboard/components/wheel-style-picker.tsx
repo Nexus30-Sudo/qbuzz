@@ -5,6 +5,7 @@ import {
   type BrandColors,
   type CampaignAppearance,
   type CelebrationEffects,
+  type GameType,
   type WheelShine,
   type WheelStyle,
 } from '@qbuzz/contracts';
@@ -20,9 +21,12 @@ import {
   type BrandColorKey,
   type WheelSlice,
 } from '@qbuzz/ui/spin-wheel';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
-/** The style cards: each shows the merchant's own wheel in that style, on its own background. */
+/**
+ * The style cards: each shows the merchant's own wheel in that style (or, through `preview`, the
+ * scratch card or boxes), on its own background.
+ */
 export function WheelStyleChoices({
   value,
   onChange,
@@ -30,6 +34,8 @@ export function WheelStyleChoices({
   brand,
   shine = 'glossy',
   disabled = false,
+  preview,
+  moods = {},
 }: {
   value: WheelStyle;
   onChange: (style: WheelStyle) => void;
@@ -39,6 +45,10 @@ export function WheelStyleChoices({
   /** The chosen shine, so every card shows it. */
   shine?: WheelShine;
   disabled?: boolean;
+  /** What each card shows instead of the wheel (Scratch & Win, Mystery Box). */
+  preview?: (style: WheelStyle, colors: BrandColors) => ReactNode;
+  /** Descriptions that fit another game better than the wheel's. */
+  moods?: Partial<Record<WheelStyle, string>>;
 }) {
   const colors = brand ?? DEFAULT_BRAND_COLORS;
   const id = useId();
@@ -77,17 +87,21 @@ export function WheelStyleChoices({
                 className="flex h-[236px] items-center justify-center"
                 style={{ background: stageThemeFor(style, colors).background }}
               >
-                <SpinWheel
-                  className="w-[204px]"
-                  wheelStyle={style}
-                  brandColors={colors}
-                  shine={shine}
-                  slices={slices}
-                  rotation={0}
-                  spinning={false}
-                  durationMs={0}
-                  label={`${info.name} preview`}
-                />
+                {preview === undefined ? (
+                  <SpinWheel
+                    className="w-[204px]"
+                    wheelStyle={style}
+                    brandColors={colors}
+                    shine={shine}
+                    slices={slices}
+                    rotation={0}
+                    spinning={false}
+                    durationMs={0}
+                    label={`${info.name} preview`}
+                  />
+                ) : (
+                  preview(style, colors)
+                )}
               </span>
               <span className="flex flex-col gap-2 px-[18px] pt-4 pb-[18px]">
                 <span className="flex items-center justify-between gap-2">
@@ -114,7 +128,7 @@ export function WheelStyleChoices({
                   ) : null}
                 </span>
                 <span id={`${id}-${style}-mood`} className="text-sm leading-[1.45] text-ink-muted">
-                  {info.mood}
+                  {moods[style] ?? info.mood}
                 </span>
                 <span id={`${id}-${style}-best`} className="mt-0.5 flex flex-wrap gap-1.5">
                   <span className="sr-only">Good for:</span>
@@ -289,27 +303,70 @@ export function ShineChoices({
   );
 }
 
-const EFFECTS: { key: keyof CelebrationEffects; label: string; hint: string }[] = [
-  { key: 'lights', label: 'Chasing lights', hint: 'Bulbs run around the rim' },
-  { key: 'confetti', label: 'Confetti on a win', hint: 'In the style’s own colours' },
-  { key: 'sound', label: 'Sound effects', hint: 'Ticks and a fanfare; customers can mute' },
-  { key: 'vibration', label: 'Vibration', hint: 'A tap on each tick, on phones that allow it' },
-];
+type EffectInfo = { key: keyof CelebrationEffects; label: string; hint: string };
 
-/** What happens around the spin. Customers who prefer less motion always get a calm version. */
+const CONFETTI: EffectInfo = {
+  key: 'confetti',
+  label: 'Confetti on a win',
+  hint: 'In the style’s own colours',
+};
+const TWINKLE: EffectInfo = {
+  key: 'lights',
+  label: 'Twinkling lights',
+  hint: 'Sparkles twinkle behind the game',
+};
+const FANFARE: EffectInfo = {
+  key: 'sound',
+  label: 'Sound effects',
+  hint: 'A fanfare on a win; customers can mute',
+};
+
+/** The effects each game offers, in words that fit it. */
+const EFFECTS: Record<GameType, readonly EffectInfo[]> = {
+  'spin-win': [
+    { key: 'lights', label: 'Chasing lights', hint: 'Bulbs run around the rim' },
+    CONFETTI,
+    { key: 'sound', label: 'Sound effects', hint: 'Ticks and a fanfare; customers can mute' },
+    { key: 'vibration', label: 'Vibration', hint: 'A tap on each tick, on phones that allow it' },
+  ],
+  'scratch-win': [
+    TWINKLE,
+    CONFETTI,
+    FANFARE,
+    {
+      key: 'vibration',
+      label: 'Vibration',
+      hint: 'A tap when scratching starts and on a win, on phones that allow it',
+    },
+  ],
+  'mystery-box': [
+    TWINKLE,
+    CONFETTI,
+    FANFARE,
+    {
+      key: 'vibration',
+      label: 'Vibration',
+      hint: 'A tap when a box is picked and on a win, on phones that allow it',
+    },
+  ],
+};
+
+/** What happens around the game. Customers who prefer less motion always get a calm version. */
 export function CelebrationChoices({
   value,
   onChange,
   disabled = false,
+  game = 'spin-win',
 }: {
   value: CelebrationEffects;
   onChange: (effects: CelebrationEffects) => void;
   disabled?: boolean;
+  game?: GameType;
 }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0" disabled={disabled}>
       <legend className="sr-only">Celebration effects</legend>
-      {EFFECTS.map((effect) => (
+      {EFFECTS[game].map((effect) => (
         <label
           key={effect.key}
           className={cn(
@@ -334,9 +391,9 @@ export function CelebrationChoices({
 }
 
 /** "Lights, confetti and sound" — the effects that are on, in words. */
-export function describeEffects(effects: CelebrationEffects): string {
+export function describeEffects(effects: CelebrationEffects, game: GameType = 'spin-win'): string {
   const on = [
-    effects.lights && 'chasing lights',
+    effects.lights && (game === 'spin-win' ? 'chasing lights' : 'twinkling lights'),
     effects.confetti && 'confetti',
     effects.sound && 'sound',
     effects.vibration && 'vibration',

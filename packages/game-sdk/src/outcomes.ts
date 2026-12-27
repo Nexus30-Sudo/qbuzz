@@ -1,3 +1,4 @@
+import type { ConfigIssue } from './definition.js';
 import type { RandomSource } from './random.js';
 
 export interface WeightedOption<T> {
@@ -70,4 +71,60 @@ export function resolveChanceOutcome(input: {
     drawnSlotId: drawn.id,
     fallbackApplied: false,
   };
+}
+
+/**
+ * The checks every chance game makes on its list of results: unique ids, odds that total exactly
+ * the configured whole, a declared no-prize fallback, and at least one prize that can be won.
+ * `noun` names one item in messages and codes ("slice" for a wheel, "result" for a card or box).
+ */
+export function validateChanceSlots(input: {
+  slots: readonly ChanceSlot[];
+  fallbackSlotId: string;
+  /** What the weights must add up to, e.g. 10,000 basis points = 100%. */
+  total: number;
+  noun: string;
+  listPath: string;
+  fallbackPath: string;
+}): ConfigIssue[] {
+  const { slots, noun } = input;
+  const issues: ConfigIssue[] = [];
+  const ids = slots.map((slot) => slot.id);
+  if (new Set(ids).size !== ids.length) {
+    issues.push({
+      path: input.listPath,
+      message: `Each ${noun} needs a unique id`,
+      code: `duplicate_${noun}_id`,
+    });
+  }
+  const total = slots.reduce((sum, slot) => sum + slot.weight, 0);
+  if (total !== input.total) {
+    issues.push({
+      path: input.listPath,
+      message: `Odds must total exactly 100% (currently ${((total / input.total) * 100).toFixed(2)}%)`,
+      code: 'weights_not_100_percent',
+    });
+  }
+  const fallback = slots.find((slot) => slot.id === input.fallbackSlotId);
+  if (fallback === undefined) {
+    issues.push({
+      path: input.fallbackPath,
+      message: `Choose one of the ${noun}s as the fallback`,
+      code: 'fallback_missing',
+    });
+  } else if (fallback.prizeId !== null) {
+    issues.push({
+      path: input.fallbackPath,
+      message: `The fallback ${noun} must be a no-prize ${noun}`,
+      code: 'fallback_has_prize',
+    });
+  }
+  if (!slots.some((slot) => slot.prizeId !== null && slot.weight > 0)) {
+    issues.push({
+      path: input.listPath,
+      message: `At least one prize ${noun} needs a chance above 0%`,
+      code: 'no_winnable_prize',
+    });
+  }
+  return issues;
 }

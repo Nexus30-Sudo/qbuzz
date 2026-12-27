@@ -4,7 +4,8 @@ import { Timestamp, Uuid } from './common.js';
 export const CampaignStatus = z.enum(['draft', 'published', 'paused', 'ended']);
 export type CampaignStatus = z.infer<typeof CampaignStatus>;
 
-export const GameType = z.enum(['spin-win']);
+/** The pilot's three chance games (plan R1): G01, G02 and G04. */
+export const GameType = z.enum(['spin-win', 'scratch-win', 'mystery-box']);
 export type GameType = z.infer<typeof GameType>;
 
 /** Odds are integer basis points: 10,000 = 100%. */
@@ -49,6 +50,46 @@ export const SpinWinSetup = z
   })
   .meta({ id: 'SpinWinSetup' });
 export type SpinWinSetup = z.input<typeof SpinWinSetup>;
+
+/** Share of a scratch card the customer scratches before the rest clears by itself (as @qbuzz/games). */
+export const DEFAULT_REVEAL_PERCENT = 60;
+/** Boxes a Mystery Box shows when a campaign does not say (as @qbuzz/games). */
+export const DEFAULT_BOX_COUNT = 4;
+
+/** One result of a Scratch & Win card or a Mystery Box: what is revealed, and its chance. */
+const ResultFields = {
+  id: SliceId,
+  /** Shown when revealed, e.g. "Free filter coffee" or "Better luck next time". */
+  label: z.string().trim().min(1).max(40),
+  /** Announced to screen readers when revealed. */
+  accessibleLabel: z.string().trim().min(1).max(120),
+  weightBasisPoints: z.int().min(0).max(TOTAL_BASIS_POINTS),
+};
+const SetupResults = z
+  .array(z.object({ ...ResultFields, prize: PrizeInput.nullable() }))
+  .min(2)
+  .max(12);
+
+/** How the dashboard describes a scratch card: prizes are written inline on their results. */
+export const ScratchWinSetup = z
+  .object({
+    results: SetupResults,
+    /** Shown when the drawn prize has no stock left; must be a no-prize result. */
+    fallbackResultId: SliceId,
+    revealPercent: z.int().min(30).max(90).default(DEFAULT_REVEAL_PERCENT),
+  })
+  .meta({ id: 'ScratchWinSetup' });
+export type ScratchWinSetup = z.input<typeof ScratchWinSetup>;
+
+/** How the dashboard describes a Mystery Box. Which box is opened never changes the outcome. */
+export const MysteryBoxSetup = z
+  .object({
+    results: SetupResults,
+    fallbackResultId: SliceId,
+    boxCount: z.int().min(3).max(8).default(DEFAULT_BOX_COUNT),
+  })
+  .meta({ id: 'MysteryBoxSetup' });
+export type MysteryBoxSetup = z.input<typeof MysteryBoxSetup>;
 
 /** Wheel styles a business can pick (canvas-approved designs). Odds and prizes never depend on it. */
 export const WHEEL_STYLES = [
@@ -143,32 +184,58 @@ export const SpinWinSlice = z
   .meta({ id: 'SpinWinSlice' });
 export type SpinWinSlice = z.infer<typeof SpinWinSlice>;
 
-export const Campaign = z
+export const GameResult = z
+  .object({ ...ResultFields, prizeId: Uuid.nullable() })
+  .meta({ id: 'GameResult' });
+export type GameResult = z.infer<typeof GameResult>;
+
+export const SpinWinGame = z
   .object({
-    id: Uuid,
-    tenantId: Uuid,
-    locationId: Uuid,
-    name: z.string(),
-    gameType: GameType,
-    status: CampaignStatus,
-    /** Demo campaigns use simulated stock and never issue real rewards. */
-    demoMode: z.boolean(),
-    startsAt: Timestamp.nullable(),
-    endsAt: Timestamp.nullable(),
-    publishedAt: Timestamp.nullable(),
-    endedAt: Timestamp.nullable(),
-    spinWin: z.object({
-      slices: z.array(SpinWinSlice),
-      fallbackSliceId: z.string(),
-      spinDurationMs: z.int(),
-    }),
-    prizes: z.array(CampaignPrize),
-    appearance: CampaignAppearance,
-    stats: z.object({ plays: z.int(), wins: z.int() }),
-    version: z.int(),
-    createdAt: Timestamp,
-    updatedAt: Timestamp,
+    slices: z.array(SpinWinSlice),
+    fallbackSliceId: z.string(),
+    spinDurationMs: z.int(),
   })
+  .meta({ id: 'SpinWinGame' });
+export const ScratchWinGame = z
+  .object({ results: z.array(GameResult), fallbackResultId: z.string(), revealPercent: z.int() })
+  .meta({ id: 'ScratchWinGame' });
+export const MysteryBoxGame = z
+  .object({ results: z.array(GameResult), fallbackResultId: z.string(), boxCount: z.int() })
+  .meta({ id: 'MysteryBoxGame' });
+
+const CampaignFields = {
+  id: Uuid,
+  tenantId: Uuid,
+  locationId: Uuid,
+  name: z.string(),
+  status: CampaignStatus,
+  /** Demo campaigns use simulated stock and never issue real rewards. */
+  demoMode: z.boolean(),
+  startsAt: Timestamp.nullable(),
+  endsAt: Timestamp.nullable(),
+  publishedAt: Timestamp.nullable(),
+  endedAt: Timestamp.nullable(),
+  prizes: z.array(CampaignPrize),
+  appearance: CampaignAppearance,
+  stats: z.object({ plays: z.int(), wins: z.int() }),
+  version: z.int(),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+};
+
+/** A campaign plays one game; its settings sit under that game's name (spinWin, scratchWin, mysteryBox). */
+export const Campaign = z
+  .discriminatedUnion('gameType', [
+    z
+      .object({ ...CampaignFields, gameType: z.literal('spin-win'), spinWin: SpinWinGame })
+      .meta({ id: 'SpinWinCampaign' }),
+    z
+      .object({ ...CampaignFields, gameType: z.literal('scratch-win'), scratchWin: ScratchWinGame })
+      .meta({ id: 'ScratchWinCampaign' }),
+    z
+      .object({ ...CampaignFields, gameType: z.literal('mystery-box'), mysteryBox: MysteryBoxGame })
+      .meta({ id: 'MysteryBoxCampaign' }),
+  ])
   .meta({ id: 'Campaign' });
 export type Campaign = z.infer<typeof Campaign>;
 
@@ -177,25 +244,41 @@ const Window = {
   endsAt: Timestamp.nullable().optional(),
 };
 
+const CreateFields = {
+  name: z.string().trim().min(2).max(120),
+  locationId: Uuid,
+  /** Defaults to QBUZZ Classic with every effect on. */
+  appearance: CampaignAppearanceInput.optional(),
+  ...Window,
+};
+
+/** Send the game's settings under its name, matching gameType. */
 export const CreateCampaignRequest = z
-  .object({
-    name: z.string().trim().min(2).max(120),
-    locationId: Uuid,
-    gameType: z.literal('spin-win'),
-    spinWin: SpinWinSetup,
-    /** Defaults to QBUZZ Classic with every effect on. */
-    appearance: CampaignAppearanceInput.optional(),
-    ...Window,
-  })
+  .discriminatedUnion('gameType', [
+    z
+      .object({ ...CreateFields, gameType: z.literal('spin-win'), spinWin: SpinWinSetup })
+      .meta({ id: 'CreateSpinWinCampaign' }),
+    z
+      .object({ ...CreateFields, gameType: z.literal('scratch-win'), scratchWin: ScratchWinSetup })
+      .meta({ id: 'CreateScratchWinCampaign' }),
+    z
+      .object({ ...CreateFields, gameType: z.literal('mystery-box'), mysteryBox: MysteryBoxSetup })
+      .meta({ id: 'CreateMysteryBoxCampaign' }),
+  ])
   .meta({ id: 'CreateCampaignRequest' });
 export type CreateCampaignRequest = z.infer<typeof CreateCampaignRequest>;
 
-/** Drafts only. Sending spinWin replaces the wheel and its prizes. */
+/**
+ * Drafts only. Sending the game's settings (under the campaign's own game) replaces them and their
+ * prizes; the game itself cannot change.
+ */
 export const UpdateCampaignRequest = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
     locationId: Uuid.optional(),
     spinWin: SpinWinSetup.optional(),
+    scratchWin: ScratchWinSetup.optional(),
+    mysteryBox: MysteryBoxSetup.optional(),
     ...Window,
   })
   .meta({ id: 'UpdateCampaignRequest' });

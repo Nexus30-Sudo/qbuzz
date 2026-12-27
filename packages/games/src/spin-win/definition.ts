@@ -6,7 +6,12 @@
  * Status: demo-playable (Sprint 1). Sessions, participation limits, simulated stock and the wheel
  * UI use this definition; real reward issuance comes with the reward engine (QB-111).
  */
-import { resolveChanceOutcome, type ConfigIssue, type GameDefinition } from '@qbuzz/game-sdk';
+import {
+  resolveChanceOutcome,
+  validateChanceSlots,
+  type ConfigIssue,
+  type GameDefinition,
+} from '@qbuzz/game-sdk';
 import { z } from 'zod';
 
 /** Odds are integer basis points: 10,000 = 100%. Integers keep odds exact and auditable. */
@@ -32,45 +37,18 @@ export const SpinWinConfig = z.object({
 export type SpinWinConfig = z.infer<typeof SpinWinConfig>;
 
 function validate(config: SpinWinConfig): ConfigIssue[] {
-  const issues: ConfigIssue[] = [];
-  const ids = config.slices.map((slice) => slice.id);
-  if (new Set(ids).size !== ids.length) {
-    issues.push({
-      path: 'slices',
-      message: 'Each slice needs a unique id',
-      code: 'duplicate_slice_id',
-    });
-  }
-  const total = config.slices.reduce((sum, slice) => sum + slice.weightBasisPoints, 0);
-  if (total !== TOTAL_BASIS_POINTS) {
-    issues.push({
-      path: 'slices',
-      message: `Odds must total exactly 100% (currently ${(total / 100).toFixed(2)}%)`,
-      code: 'weights_not_100_percent',
-    });
-  }
-  const fallback = config.slices.find((slice) => slice.id === config.fallbackSliceId);
-  if (fallback === undefined) {
-    issues.push({
-      path: 'fallbackSliceId',
-      message: 'Choose one of the slices as the fallback',
-      code: 'fallback_missing',
-    });
-  } else if (fallback.prizeId !== null) {
-    issues.push({
-      path: 'fallbackSliceId',
-      message: 'The fallback slice must be a no-prize slice',
-      code: 'fallback_has_prize',
-    });
-  }
-  if (!config.slices.some((slice) => slice.prizeId !== null && slice.weightBasisPoints > 0)) {
-    issues.push({
-      path: 'slices',
-      message: 'At least one prize slice needs a chance above 0%',
-      code: 'no_winnable_prize',
-    });
-  }
-  return issues;
+  return validateChanceSlots({
+    slots: config.slices.map((slice) => ({
+      id: slice.id,
+      weight: slice.weightBasisPoints,
+      prizeId: slice.prizeId,
+    })),
+    fallbackSlotId: config.fallbackSliceId,
+    total: TOTAL_BASIS_POINTS,
+    noun: 'slice',
+    listPath: 'slices',
+    fallbackPath: 'fallbackSliceId',
+  });
 }
 
 export const spinWin: GameDefinition<SpinWinConfig> = {
@@ -107,9 +85,13 @@ export const spinWin: GameDefinition<SpinWinConfig> = {
       hasStock: context.hasStock,
       random: context.random,
     });
-    const sliceIndex = config.slices.findIndex((slice) => slice.id === resolution.slotId);
+    const resultIndex = config.slices.findIndex((slice) => slice.id === resolution.slotId);
     return {
-      display: { sliceId: resolution.slotId, sliceIndex, drawnSliceId: resolution.drawnSlotId },
+      display: {
+        resultId: resolution.slotId,
+        resultIndex,
+        drawnResultId: resolution.drawnSlotId,
+      },
       prizeId: resolution.prizeId,
       fallbackApplied: resolution.fallbackApplied,
     };

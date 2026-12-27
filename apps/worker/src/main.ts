@@ -18,7 +18,13 @@ const env = z
   .parse(process.env);
 
 const logger = createLogger({ service: 'worker', level: env.LOG_LEVEL, version: env.APP_VERSION });
-const pool = createPool(env.DATABASE_URL, { max: 4, applicationName: 'qbuzz-worker' });
+const pool = createPool(env.DATABASE_URL, {
+  max: 4,
+  applicationName: 'qbuzz-worker',
+  onIdleError: (error) => {
+    logger.warn({ err: error }, 'idle database connection closed');
+  },
+});
 const dispatcher = new OutboxDispatcher(createDatabase(pool), createHandlers(), logger, {
   workerId: env.WORKER_ID,
   batchSize: env.WORKER_BATCH_SIZE,

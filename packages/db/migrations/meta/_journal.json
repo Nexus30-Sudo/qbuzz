@@ -57,6 +57,13 @@
       "when": 1798343234960,
       "tag": "0007_voucher_cancel",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798384372538,
+      "tag": "0008_reveal_games",
+      "breakpoints": true
     }
   ]
 }
