@@ -324,7 +324,7 @@ function ProblemStep({
   onAgain,
   heading,
 }: {
-  kind: 'redeemed' | 'expired' | 'not-found';
+  kind: 'redeemed' | 'expired' | 'cancelled' | 'not-found';
   preview?: VoucherPreview;
   code: string;
   timeZone: string;
@@ -345,6 +345,13 @@ function ProblemStep({
       badge: 'bg-danger',
       ink: 'text-danger',
       icon: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l2.5 1.5',
+    },
+    cancelled: {
+      title: 'Cancelled',
+      box: 'border-[#f3b4b8] bg-danger-soft',
+      badge: 'bg-danger',
+      ink: 'text-danger',
+      icon: 'M7 7l10 10M17 7 7 17',
     },
     'not-found': {
       title: 'No voucher found',
@@ -378,12 +385,16 @@ function ProblemStep({
             <p className="mt-0.5 text-sm font-semibold text-ink-muted">
               {kind === 'redeemed' && preview.redeemed !== null
                 ? `${momentLabel(preview.redeemed.at, timeZone)} at ${preview.redeemed.locationName}`
-                : `Its last day was ${lastValidDay(preview.expiresAt, timeZone)}`}
+                : kind === 'cancelled' && preview.cancelled !== null
+                  ? `Cancelled by the business on ${dateLabel(preview.cancelled.at, timeZone)}`
+                  : `Its last day was ${lastValidDay(preview.expiresAt, timeZone)}`}
             </p>
             <p className="mt-2 text-[13px] leading-normal font-semibold text-ink-muted">
               {kind === 'redeemed'
                 ? 'Don’t hand over the reward. If the customer disagrees, call a manager.'
-                : 'It can’t be redeemed any more.'}
+                : kind === 'cancelled'
+                  ? 'Don’t hand over the reward. If the customer has questions, call a manager.'
+                  : 'It can’t be redeemed any more.'}
             </p>
           </>
         )}
@@ -521,7 +532,9 @@ function RedeemScreen({ counter, api }: { counter: ReadyCounter; api: ApiClient 
     } catch (failure) {
       if (
         failure instanceof ApiError &&
-        (failure.code === 'already_redeemed' || failure.code === 'voucher_expired')
+        (failure.code === 'already_redeemed' ||
+          failure.code === 'voucher_expired' ||
+          failure.code === 'voucher_cancelled')
       ) {
         await check(current.code, true);
         return;

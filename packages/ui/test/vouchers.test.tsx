@@ -31,6 +31,7 @@ const issued: CustomerVoucher = {
   // First instant it is no longer valid: midnight in Kolkata after 25 Jan.
   expiresAt: '2027-01-25T18:30:00.000Z',
   redeemedAt: null,
+  cancelledAt: null,
   demo: true,
 };
 const redeemed: CustomerVoucher = {
@@ -46,6 +47,13 @@ const expired: CustomerVoucher = {
   prizeName: 'Free cookie',
   status: 'expired',
   expiresAt: '2026-12-12T18:30:00.000Z',
+};
+const cancelled: CustomerVoucher = {
+  ...issued,
+  code: null,
+  prizeName: 'Free vada',
+  status: 'cancelled',
+  cancelledAt: '2026-12-27T05:00:00.000Z',
 };
 
 const appearance: CampaignAppearance = {
@@ -173,14 +181,33 @@ describe('VoucherTicket', () => {
     expect(screen.getByText('Its last day was 12 Dec 2026')).toBeTruthy();
     expect(container.textContent).not.toContain('7Q2M');
   });
+
+  it('says plainly when the business cancelled a voucher, and shows no code', async () => {
+    const { container } = render(
+      <VoucherTicket
+        voucher={cancelled}
+        businessName="Demo Cafe"
+        timeZone={ZONE}
+        stage={stageThemeFor('royal')}
+        now={NOW}
+      />,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Demo Cafe cancelled this voucher on 27 Dec.')).toBeTruthy();
+    expect(screen.getByText('Questions? Ask at the counter.')).toBeTruthy();
+    expect(container.textContent).not.toContain('7Q2M');
+    await noViolations(container);
+  });
 });
 
 describe('VoucherList', () => {
-  it('offers Show code for usable vouchers and lists used and expired ones as a record', async () => {
+  it('offers Show code for usable vouchers and lists used, expired and cancelled ones as a record', async () => {
     const onShow = vi.fn();
     const { container } = render(
       <VoucherList
-        vouchers={[issued, redeemed, expired]}
+        vouchers={[issued, redeemed, expired, cancelled]}
         timeZone={ZONE}
         stage={stageThemeFor('royal')}
         onShow={onShow}
@@ -193,6 +220,8 @@ describe('VoucherList', () => {
     expect(screen.getByText('Redeemed today, 4:05 pm')).toBeTruthy();
     expect(screen.getByText('Used')).toBeTruthy();
     expect(screen.getByText('Expired 12 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Cancelled 27 Dec')).toBeTruthy();
+    expect(screen.getByText('Cancelled')).toBeTruthy();
     await noViolations(container);
   });
 });

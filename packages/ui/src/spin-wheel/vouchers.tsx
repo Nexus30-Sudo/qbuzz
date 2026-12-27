@@ -25,6 +25,13 @@ export function lastValidDay(voucher: Pick<CustomerVoucher, 'expiresAt'>, timeZo
   }).format(new Date(Date.parse(voucher.expiresAt) - 1));
 }
 
+/** "27 Dec", in the branch's time zone. */
+function dayLabel(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-IN', { timeZone, day: 'numeric', month: 'short' }).format(
+    new Date(iso),
+  );
+}
+
 /** "today, 4:05 pm" or "22 Dec, 4:05 pm", in the branch's time zone. */
 export function momentLabel(iso: string, timeZone: string, now: Date = new Date()): string {
   const at = new Date(iso);
@@ -138,6 +145,18 @@ const COPY_ICON =
 const CHECK_ICON = 'M20 6 9 17l-5-5';
 const CLOCK_ICON = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2';
 const QR_ICON = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3';
+const CROSS_ICON = 'M7 7l10 10M17 7 7 17';
+
+const RECORD = {
+  redeemed: { icon: CHECK_ICON, title: 'Redeemed', pill: 'Used' },
+  expired: { icon: CLOCK_ICON, title: 'Expired', pill: 'Expired' },
+  cancelled: { icon: CROSS_ICON, title: 'Cancelled', pill: 'Cancelled' },
+} as const;
+
+/** How a voucher that can no longer be used is shown: used, expired or cancelled. */
+function recordOf(voucher: CustomerVoucher) {
+  return RECORD[voucher.status === 'issued' ? 'expired' : voucher.status];
+}
 
 // ── Ticket ────────────────────────────────────────────────────────────────────────────────────
 
@@ -150,7 +169,7 @@ export interface VoucherTicketProps {
   now?: Date;
 }
 
-/** The voucher as a ticket: QR code and code while it can be used; a record once used or expired. */
+/** The voucher as a ticket: QR code and code while it can be used; a record once it can't be. */
 export function VoucherTicket({ voucher, businessName, timeZone, stage, now }: VoucherTicketProps) {
   const colors = ticketColors(stage);
   const [copied, setCopied] = useState(false);
@@ -174,6 +193,7 @@ export function VoucherTicket({ voucher, businessName, timeZone, stage, now }: V
   }
 
   const usable = voucher.status === 'issued' && voucher.code !== null;
+  const record = recordOf(voucher);
   return (
     <section
       aria-label="Your voucher"
@@ -225,19 +245,15 @@ export function VoucherTicket({ voucher, businessName, timeZone, stage, now }: V
               className="flex size-14 items-center justify-center rounded-full"
               style={{ background: colors.pillBackground, color: colors.pillText }}
             >
-              <Icon
-                d={voucher.status === 'redeemed' ? CHECK_ICON : CLOCK_ICON}
-                size={28}
-                width={2.6}
-              />
+              <Icon d={record.icon} size={28} width={2.6} />
             </span>
-            <p className="text-2xl font-extrabold">
-              {voucher.status === 'redeemed' ? 'Redeemed' : 'Expired'}
-            </p>
-            <p className="text-sm font-semibold">
+            <p className="text-2xl font-extrabold">{record.title}</p>
+            <p className="text-sm font-semibold text-balance">
               {voucher.status === 'redeemed' && voucher.redeemedAt !== null
                 ? `Used ${momentLabel(voucher.redeemedAt, timeZone, now)}`
-                : `Its last day was ${lastValidDay(voucher, timeZone)}`}
+                : voucher.status === 'cancelled' && voucher.cancelledAt !== null
+                  ? `${businessName} cancelled this voucher on ${dayLabel(voucher.cancelledAt, timeZone)}.`
+                  : `Its last day was ${lastValidDay(voucher, timeZone)}`}
             </p>
           </div>
         )}
@@ -261,7 +277,9 @@ export function VoucherTicket({ voucher, businessName, timeZone, stage, now }: V
           <p className="text-[15px] font-bold">
             {voucher.status === 'redeemed'
               ? `Thanks for visiting ${businessName}!`
-              : 'This voucher can no longer be used.'}
+              : voucher.status === 'cancelled'
+                ? 'Questions? Ask at the counter.'
+                : 'This voucher can no longer be used.'}
           </p>
         )}
       </div>
@@ -279,7 +297,7 @@ export interface VoucherListProps {
   now?: Date;
 }
 
-/** "Your vouchers": usable ones look like tickets with Show code; used and expired ones stay as a record. */
+/** "Your vouchers": usable ones look like tickets with Show code; the rest stay as a record. */
 export function VoucherList({ vouchers, timeZone, stage, onShow, now }: VoucherListProps) {
   const colors = ticketColors(stage);
   const chip = stageChipStyle(stage);
@@ -326,6 +344,7 @@ export function VoucherList({ vouchers, timeZone, stage, onShow, now }: VoucherL
             </li>
           );
         }
+        const record = recordOf(voucher);
         return (
           <li
             key={key}
@@ -337,15 +356,17 @@ export function VoucherList({ vouchers, timeZone, stage, onShow, now }: VoucherL
               <span className="text-[13px] font-semibold" style={{ color: stage.subtext }}>
                 {voucher.status === 'redeemed' && voucher.redeemedAt !== null
                   ? `Redeemed ${momentLabel(voucher.redeemedAt, timeZone, now)}`
-                  : `Expired ${lastValidDay(voucher, timeZone)}`}
+                  : voucher.status === 'cancelled' && voucher.cancelledAt !== null
+                    ? `Cancelled ${dayLabel(voucher.cancelledAt, timeZone)}`
+                    : `Expired ${lastValidDay(voucher, timeZone)}`}
               </span>
             </div>
             <span
               className="inline-flex flex-none items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold"
               style={chip}
             >
-              {voucher.status === 'redeemed' ? <Icon d={CHECK_ICON} size={14} width={2.5} /> : null}
-              {voucher.status === 'redeemed' ? 'Used' : 'Expired'}
+              {voucher.status === 'expired' ? null : <Icon d={record.icon} size={14} width={2.5} />}
+              {record.pill}
             </span>
           </li>
         );

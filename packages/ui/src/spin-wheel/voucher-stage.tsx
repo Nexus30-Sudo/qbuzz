@@ -308,8 +308,8 @@ export function VouchersStage({
         className="mx-0.5 mt-4 text-[13px] leading-normal font-semibold"
         style={{ color: stage.subtext }}
       >
-        Codes show only while a voucher can still be used. A used or expired voucher stays here as a
-        record.
+        Codes show only while a voucher can still be used. A used, expired or cancelled voucher
+        stays here as a record.
       </p>
 
       <div className="mt-auto flex justify-center pt-6">
