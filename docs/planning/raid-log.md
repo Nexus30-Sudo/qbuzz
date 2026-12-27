@@ -1,6 +1,6 @@
 # RAID log — risks, assumptions, issues, dependencies
 
-Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
+Updated: 27 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 
 ## Risks
 
@@ -19,7 +19,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | R-11 | **Unreviewed code reaching main** (GitHub branch protection for private repos requires a paid plan: Pro, Team or Enterprise). | M | M | PR workflow by convention; owner reviews and merges; CI must pass. If the plan allows, the owner enables branch protection with the settings in `CONTRIBUTING.md` (Claude sessions cannot change it). | Owner | Open |
 | R-12 | **Infrastructure cost overrun** once hosting is chosen. | L | M | No paid resources without approval; cost estimate per environment before provisioning. | Owner | Open |
 | R-13 | **Dependency churn** (very new majors: Next 16, NestJS 12, Vitest 5, TS 6). | M | L | Pinned versions via pnpm catalog, Dependabot, CI on every PR. | Eng | Open |
-| R-14 | **Daily play limit is per device cookie**, so clearing cookies gives another spin. | M | L (demo) / H (real prizes) | Per-IP limits now; OTP-verified customers before valuable real rewards (GAP-01/02); ADR 0013. | Owner + Tech lead | Open |
+| R-14 | **Daily play limit is per device cookie**, so clearing cookies gives another spin. | M | L (demo) / M (real prizes in open mode) | Per-IP limits now. The owner chose to allow real prizes in open mode for QR codes at the billing counter, where staff see who plays (D-034); a campaign can instead ask for a WhatsApp, SMS or e-mail code (one spin per number or address). Each voucher works once, only at the business's counters, and a shared code can be cancelled. Prize stock limits still apply. | Owner + Tech lead | Open (owner accepted for open mode) |
 
 ## Assumptions (to confirm)
 
@@ -27,7 +27,7 @@ Updated: 26 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | --- | --- | --- |
 | A-01 | India-first pilot, INR, Asia/Kolkata defaults, English + Tamil-ready UI. | Phase 1 start |
 | A-02 | Business subscriptions only; customers never pay to play. | Phase 1 start |
-| A-03 | Web/PWA only until a Phase 2 review; no native apps. | Phase 2 review |
+| A-03 | Web/PWA only until a Phase 2 review; no native apps. The counter installs from the browser (D-033). | Phase 2 review |
 | A-04 | Online redemption only (no offline double-spend promise). | Phase 1 |
 | A-05 | Pilot scale: ~50 tenants, ~300 locations, 30 scans/sec bursts (GAP-06). | Phase 1 load test |
 | A-06 | Invitation links are delivered manually by the inviter until an e-mail provider is approved. | Phase 1 |

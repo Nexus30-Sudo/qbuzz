@@ -2,6 +2,26 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-27 — Rewards for owners and finance; the counter installs on phones
+
+**Summary:** The owner asked to finish the open items and where the installable app is. Six new screens were mocked up
+and approved ("Build as shown"), then built. Finance and owners have a Rewards section in the dashboard: a report of
+the vouchers won and what happened to them, two spreadsheet downloads for the accounts, a vouchers list with code
+search, cancelling an unused voucher (owner and admins), and undo requests from every branch. A cancelled voucher shows
+as cancelled on the customer's phone and at the counter. The counter can be installed on a phone from the browser; there
+is no APK, and installing needs the hosted address (hosting: "not yet", D-035). The owner also decided how customers
+will join campaigns (D-034); that design is mocked up for approval. Added to PR #4.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks; 171 unit tests (ui 89, contracts 29, auth 10, game-sdk 9, games 9, staff 9, dashboard 8, api 6, telemetry 2) |
+| Integration tests (real PostgreSQL) | 126 pass: api 102 (11 new), db 19, worker 5 |
+| `pnpm openapi:check` | up to date (6 new routes; cancelled status; void requests take status=decided) |
+| Migration 0007 on the existing local database | applied over earlier data; the demo seed ran twice (idempotent) and added the finance member |
+| Browser run (production builds, phone size and 1280 wide) | finance opens Rewards (no Campaigns in the menu), downloads both CSV files (byte-order mark, header, undone rows; no codes in the vouchers file) and approves an undo; the owner finds a voucher by a loosely typed code and cancels it with a reason; the customer's phone then says "Your voucher · Cancelled" with no code; the counter says Cancelled; the install sheet opens from the account menu |
+| Install check (Chrome DevTools protocol on localhost) | manifest has no errors, its 3 icons load as PNG; Chrome's only installability note is "in incognito", from the headless browser |
+| Console | no errors except the expected 401 from the sign-in page's session check |
+
 ## 2026-12-27 — Voucher and counter screens built (owner approved the mockups)
 
 **Summary:** The owner approved the 9 mockups, so they are built. Customers see their voucher straight after a win

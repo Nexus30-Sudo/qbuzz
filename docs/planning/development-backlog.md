@@ -70,8 +70,8 @@ started: asset uploads.
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
 | QB-111 | Reward engine (M07) | P0 | Prize pools, inventory, budget ledger; conditional UPDATE/row locks; 100 parallel completions on the last unit issue exactly one; reservations expire and release stock |
-| QB-112 | Vouchers and claim | P0 | High-entropy opaque voucher tokens; claim into verified wallet where required. *Server side done (PR #4, ADR 0015); claim waits for OTP* |
-| QB-113 | Staff redemption (M08) | P0 | Validate shows minimal preview at authorised branches only; redeem atomic with idempotency; replay → "already redeemed"; cashier cannot change value; void requires approval and is audited; reconciliation export. *Validate, redeem and approved voids done server side (PR #4); screens mocked up; export and revoke next* |
+| QB-112 | Vouchers and claim | P0 | High-entropy opaque voucher tokens; claim into verified wallet where required. *Done in demo scope (PR #4, ADR 0015): issue, show, cancel (D-032). Claim waits for the join options (QB-129)* |
+| QB-113 | Staff redemption (M08) | P0 | Validate shows minimal preview at authorised branches only; redeem atomic with idempotency; replay → "already redeemed"; cashier cannot change value; void requires approval and is audited; reconciliation export. *Done (PR #4): check, redeem, approved undos (counter and dashboard), cancel, rewards report and audited downloads for finance (D-031, D-032). Not yet: alerts on unusual undo counts* |
 | QB-114 | G02 Scratch & Win and G04 Mystery Box | P1 | Same engine, no new reward code; plan's distinctive tests pass |
 
 ### EP06 Feedback and forms
@@ -99,6 +99,8 @@ started: asset uploads.
 | QB-126 | Backups/PITR, restore drill, monitoring, alerts | P0 | Restore drill evidence meets RPO/RTO targets (after hosting decision) |
 | QB-127 | Password reset and e-mail verification | P1 | Single-use expiring tokens; no account enumeration |
 | QB-128 | Breached-password screening | P2 | k-anonymity or bundled list check at password set |
+| QB-129 | How customers join a campaign (D-034) | P0 | Each campaign chooses: open (no details), WhatsApp code, SMS code or e-mail code; code options limit one spin per number or address per day; open stays one spin per phone per day. *Owner decision 27 Dec; mockup sent for approval; code options need providers (WhatsApp Business account, DLT registration for SMS, an e-mail service)* |
+| QB-130 | Real prizes (go live) | P0 | A campaign can switch from practice (demo) to real prizes, in open mode or with a code option; vouchers say nothing about practice; prize stock and the report count real handovers; safeguards shown before going live. *Waits for the QB-129 screens' approval* |
 
 ## Phase 2 — Loyalty, CRM, skill games (EP08)
 

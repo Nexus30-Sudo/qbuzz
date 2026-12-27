@@ -5,6 +5,21 @@ versions follow [SemVer](https://semver.org/) once releases start.
 
 ## [Unreleased]
 
+### Added — Sprint 2, part 2: rewards for owners and finance (2026-12-27)
+
+- Cancel an unused voucher (owner and admins, with a reason, If-Match): final, held by a database trigger (migration
+  0007); the counter answers 410 `voucher_cancelled` and the customer's phone shows "Cancelled" with no code. Audited.
+- Dashboard routes: list vouchers by status, campaign and branch (never codes); find one by its code; rewards report
+  for a period (vouchers won and what happened to them, by branch, on each branch's own days, with the period's
+  campaigns for the filter); downloads of redemptions and vouchers won (finance, owner, admin; POST so each download is
+  audited). Members limited to some branches see only those branches. Void requests take `status=decided`.
+- Dashboard Rewards section (approved mockups, D-031): Report with spreadsheet downloads (CSV with a byte-order mark,
+  safe against formula injection), Vouchers with code search and the cancel sheet, Undo requests for finance and owners.
+  The menu shows only the sections a role can use.
+- The counter installs on phones: web app manifest, QBUZZ icons (any, maskable, Apple), and "Install on this phone"
+  in the account menu (Chrome's Install button, Safari's steps on iPhone). Needs the hosted https address.
+- Demo seed: a fictional finance member (Kavitha Selvam) for Demo Cafe.
+
 ### Added — Sprint 2, part 1: vouchers and staff redemption (2026-12-26)
 
 - Every win issues a voucher in the same transaction as the outcome: a 12-character code (`ABCD-EFGH-JKMN`) derived

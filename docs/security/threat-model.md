@@ -76,7 +76,10 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 | Real prizes before controls exist | Demo campaign treated as real | `demo_mode` and the voucher `demo` flag forced by check constraints; every voucher screen says "practice only, not a real reward" (D-027) | ✅ until OTP-verified customers exist (GAP-01/02) |
 | Guessing or stealing voucher codes | Bots or staff try codes; a database copy leaks | 60-bit codes from a keyed HMAC, only a second keyed hash stored; codes only in request bodies; staff-only check route with per-IP limit (60/min); codes never in events or logs | ✅ tested. Remaining: claim into a verified wallet (OTP) |
 | Double spending a voucher | Two cashiers redeem the same code at once | Voucher row lock plus a partial unique index on live redemptions; Idempotency-Key replays | ✅ tested (8 parallel redeems → 1 success) |
-| Staff abusing undo | Redeem, undo, redeem again | Undo needs an approver at that branch; cashier requests wait for approval; self-approved undos flagged; all audited; records never deleted or edited (column grants, triggers) | ✅ tested. Remaining: reconciliation export and alerts (QB-113 rest) |
+| Staff abusing undo | Redeem, undo, redeem again | Undo needs an approver at that branch; cashier requests wait for approval; self-approved undos flagged; all audited; records never deleted or edited (column grants, triggers); finance downloads every redemption with undone ones marked | ✅ tested. Remaining: alerts on unusual undo counts |
+| A voucher code shared online | A code posted on a coupon group is redeemed by others | Owner or admin finds it by its code and cancels it (final, audited, reason kept); the counter refuses it with 410; a database trigger keeps it cancelled | ✅ tested |
+| Spreadsheet formula injection | A prize name or note typed as `=HYPERLINK(...)` runs when finance opens the CSV | Any cell that starts with `=`, `+`, `-`, `@`, tab or CR is prefixed with an apostrophe; quotes doubled | ✅ unit tested |
+| Downloads leaking data | Someone exports reward data they should not see | Finance, owner and admin only; members limited to some branches get only those branches; never voucher codes; each download audited with its period | ✅ tested |
 
 ## Abuse cases for later phases (plan §10)
 

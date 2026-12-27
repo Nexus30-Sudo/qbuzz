@@ -1,6 +1,6 @@
 # ADR 0015 — Vouchers and staff redemption
 
-- Status: Accepted (QB-112 and QB-113 in part: vouchers, the counter screens and approved undos; screens approved, D-030)
+- Status: Accepted (QB-112 and QB-113: vouchers, counter screens, approved undos, cancelling, report and downloads; screens approved, D-030 and D-031)
 - Date: 2026-12-26
 
 ## Context
@@ -56,8 +56,27 @@ campaigns stay in demo mode.
   secret and rotated only through the previous-key setting.
 - Self-approved voids trust branch managers with their own corrections; the audit trail and reconciliation are the
   control, as for any manager handing out goods.
-- Still to come: revoking an unused voucher, a reconciliation export for finance, per-prize validity and branches,
-  claim into a verified wallet once OTP exists.
+- Still to come: per-prize validity and branches, claim into a verified wallet once codes by WhatsApp, SMS or e-mail
+  exist (D-034).
+
+## Amendment, 27 Dec 2026: cancelling, the report and downloads (D-032)
+
+- A voucher gains a final **cancelled** status with who cancelled it, when and why (migration 0007). Only the owner or
+  an admin (`reward.manage`) can cancel, only an unused voucher that has not expired, and only with the version they
+  saw (If-Match). A row trigger refuses any change to a cancelled voucher and any cancel of a voucher that is not unused,
+  for every database role, so it holds even if the API had a bug. The counter answers 410 `voucher_cancelled`; the
+  customer's phone shows "Cancelled" and no code. Cancelling locks the voucher row, like redeeming, so of a cancel and
+  a redemption at the same moment exactly one wins (tested).
+- The rewards report counts the vouchers won from the first day to the last, as they stand now, in total and by the
+  branch where each was won; each branch counts its own days in its own time zone. One cohort only, so the numbers add
+  up: won = redeemed + open + expired + cancelled; "undone" counts reversed redemptions of those vouchers.
+- Two downloads for the accounts (`reward.reconcile`: finance, owner, admin), 500 rows a page: every redemption made in
+  the period (undone ones included and marked, with who approved the undo) and every voucher won in the period. Never
+  the codes. They are POSTs because the first page of each download is written to the audit log and GET requests run in
+  read-only transactions. The dashboard builds the CSV in the browser (UTF-8 with a byte-order mark, CRLF, and any cell
+  that starts like a formula prefixed with an apostrophe).
+- `reward.read` is not a branch-scoped permission, so these routes limit members who have only some branches to the
+  vouchers won there (and, for the redemptions download, redeemed there).
 
 ## Alternatives considered
 

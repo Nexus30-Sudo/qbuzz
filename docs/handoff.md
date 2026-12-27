@@ -1,6 +1,6 @@
 # Hand-off notes
 
-Last updated: 26 Dec 2026 (Sprint 2, part 1). Read with [AGENTS.md](../AGENTS.md).
+Last updated: 27 Dec 2026 (Sprint 2, part 2). Read with [AGENTS.md](../AGENTS.md).
 
 ## State in one paragraph
 
@@ -23,7 +23,14 @@ Sprint 2, part 1 is stacked on the wheel styles (PR #4, branch `feat/QB-112-vouc
 issues a voucher (code derived from `VOUCHER_CODE_SECRET`, only a keyed hash stored), staff check and redeem it exactly
 once at a branch, and managers approve undos, which give the voucher back (ADR 0015). The owner approved the screens
 (D-030) and they are built: the customer's voucher and "Your vouchers", and the staff app "QBUZZ Counter" (camera or
-typed codes, redeem, undo, history, managers' undo requests). Demo vouchers only until OTP-verified customers exist.
+typed codes, redeem, undo, history, managers' undo requests). Demo vouchers only for now.
+
+Sprint 2, part 2 is on the same branch and PR (#4): the dashboard has a Rewards section (report, two CSV downloads for
+the accounts, vouchers list with code search, cancelling an unused voucher, undo requests for finance and owners), a
+cancelled voucher shows as cancelled to the customer and at the counter, and the counter installs on phones from the
+browser once it is hosted (D-031 to D-033). The owner decided how customers will join campaigns: open with no details,
+or a WhatsApp, SMS or e-mail code, with open allowed for real prizes (D-034). That design is mocked up on the canvas,
+waiting for approval.
 
 ## Where things are
 
@@ -61,8 +68,11 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 1. **Phase 0 gate: review [PR #1](https://github.com/Nexus30-Sudo/qbuzz/pull/1)** — approve scope, UX direction (see
    screenshots in `docs/design/phase-0/`), architecture and test plan (QB-019).
 2. Trademark/domain check for "QBUZZ" (R-01).
-3. Hosting choice and budget (DEP-02) → unblocks Dockerfiles/staging (QB-020), backups, monitoring.
-4. OTP/e-mail providers (GAP-01, DEP-03); start DLT/WhatsApp paperwork early.
+3. Hosting (DEP-02): the owner said "not yet" on 27 Dec (D-035). It blocks testing on real phones, installing the
+   counter, Dockerfiles/staging (QB-020), backups and monitoring.
+4. Approve the mockup for how customers join a campaign and for going live with real prizes (D-034, QB-129/QB-130).
+   For the code options the owner needs accounts: WhatsApp Business (Meta), DLT registration for SMS, an e-mail
+   service (GAP-01, DEP-03).
 5. Proposals to approve: identity rule for value rewards (GAP-02), void policy (GAP-04; engineering's default is D-028),
    retention periods (GAP-05), device matrix (GAP-07), session lifetimes (D-018), CI trigger policy (D-019), voucher
    defaults (D-026: 30 days, any branch) and demo vouchers (D-027).
@@ -78,11 +88,15 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
 - Branch protection is off. Claude sessions cannot change it (the GitHub proxy blocks that API), and GitHub Free does
   not offer it for private repositories (needs Pro, Team or Enterprise). `main` is protected by convention only (R-11).
-- Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). No revoke or
-  reconciliation export yet; finance can approve undos through the API but has no dashboard screen for it yet.
+- Campaigns are demo only (`demo_mode` forced): simulated stock and demo vouchers (practice only). Real prizes wait for
+  the join-options screens (D-034).
+- No APK. The counter installs from the browser, and only from an https address, so not until it is hosted (D-033).
+- The CSV downloads are built in the browser from pages of 500 rows (up to 100,000 rows a file); very large exports
+  would move to the worker later.
 - The counter's camera scan was tested with Chrome's fake camera on Linux (jsQR path), not yet on real phones
   (Android uses the browser's own QR reader where it has one).
-- The daily play limit is per device cookie, so clearing cookies gets another spin (R-14); OTP-verified customers fix it.
+- The daily play limit is per device cookie, so clearing cookies gets another spin (R-14). The owner accepted this for
+  open campaigns at the billing counter; the code options will limit by phone number or e-mail.
 - No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
 - The agency portal is a shell (Phase 4).
 - Wheel sound and vibration were checked in code and headless Chrome, not yet on real phones.
@@ -93,6 +107,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
    fix anything the reviews find.
 2. Merge PR #1, then #2, #3 and #4 in order (GitHub retargets each to the branch below once that one is merged and
    deleted).
-3. Try the counter on real phones (Android and iPhone camera scan) before a pilot.
-4. Then QB-113's rest (revoke, reconciliation export), QB-111 (budget ledger, reservations), MFA (QB-119), Playwright
-   in CI (QB-123) and the schedule UI. Real-value vouchers wait for the OTP provider decision.
+3. Once the owner approves the join-options mockup: build open campaigns with real prizes first (no provider needed),
+   then the WhatsApp, SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
+4. Once hosted: try the counter on real phones (Android and iPhone camera scan, installing) before a pilot.
+5. Then QB-111 (budget ledger, reservations), MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.
