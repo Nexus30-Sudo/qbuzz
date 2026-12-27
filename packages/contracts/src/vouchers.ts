@@ -312,6 +312,11 @@ export const RewardsReport = z
     byBranch: z.array(z.object({ location: BranchRef, ...rewardCounts })),
     /** How many of the vouchers won came from demo campaigns: practice, not real rewards. */
     demoVouchers: z.int().min(0),
+    /**
+     * Campaigns with vouchers won in the period, whatever campaign was asked for: the choices for
+     * the campaign filter, for people who cannot read the campaigns themselves (finance).
+     */
+    campaigns: z.array(z.object({ id: Uuid, name: z.string() })),
   })
   .meta({ id: 'RewardsReport' });
 export type RewardsReport = z.infer<typeof RewardsReport>;

@@ -290,6 +290,25 @@ export class RewardsService {
       .where(and(wonInPeriod, eq(redemptions.status, 'voided')))
       .groupBy(issuedRewards.issuedLocationId);
     const undoneAt = new Map(undone.map((row) => [row.locationId, row.undone]));
+    const campaignChoices = await tx
+      .selectDistinct({ id: campaigns.id, name: campaigns.name })
+      .from(issuedRewards)
+      .innerJoin(locations, branchJoin)
+      .innerJoin(
+        campaigns,
+        and(
+          eq(campaigns.tenantId, issuedRewards.tenantId),
+          eq(campaigns.id, issuedRewards.campaignId),
+        ),
+      )
+      .where(
+        and(
+          eq(issuedRewards.tenantId, principal.tenantId),
+          onBranchDays(issuedRewards.createdAt, locations.timezone, query),
+          inScope(issuedRewards.issuedLocationId, scopeOf(principal)),
+        ),
+      )
+      .orderBy(asc(campaigns.name), asc(campaigns.id));
 
     const byBranch = rows.map((row) => ({
       location: { id: row.locationId, name: row.locationName },
@@ -315,6 +334,7 @@ export class RewardsService {
       },
       byBranch,
       demoVouchers: rows.reduce((total, row) => total + row.demo, 0),
+      campaigns: campaignChoices,
     };
   }
 

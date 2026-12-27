@@ -46,6 +46,7 @@ interface Report {
   totals: Counts;
   byBranch: (Counts & { location: { id: string; name: string } })[];
   demoVouchers: number;
+  campaigns: { id: string; name: string }[];
 }
 
 const prizeSlice = (id: string, weight: number, name: string, stock: number) => ({
@@ -454,6 +455,9 @@ describe('rewards report', () => {
     });
     expect(body.byBranch).toEqual([{ location: { id: a1, name: 'Alpha One' }, ...body.totals }]);
     expect(body.demoVouchers).toBe(4);
+    // The filter's choices: every campaign with vouchers that day, not only the one asked for.
+    expect(body.campaigns).toContainEqual({ id: reportSpin.campaignId, name: 'Report Spin' });
+    expect(body.campaigns).toContainEqual({ id: coffee.campaignId, name: 'Margazhi Spin' });
     const both = (
       await report(owner, `from=${yesterday}&to=${today}&campaignId=${reportSpin.campaignId}`)
     ).body as Report;
@@ -470,6 +474,9 @@ describe('rewards report', () => {
     expect(all.byBranch.map((branch) => branch.location.id).sort()).toEqual([a1, a2].sort());
     const mine = (await report(manager, `from=${today}&to=${today}`)).body as Report;
     expect(mine.byBranch.map((branch) => branch.location.id)).toEqual([a1]);
+    // The filter offers every campaign with vouchers that day, whatever campaign was asked for.
+    expect(all.campaigns.map((campaign) => campaign.name)).toContain('Pollachi Spin');
+    expect(mine.campaigns.map((campaign) => campaign.name)).not.toContain('Pollachi Spin');
     expect(mine.totals.won).toBe(all.byBranch.find((b) => b.location.id === a1)?.won);
 
     const backwards = await report(owner, `from=${today}&to=${branchDay(-1)}`);
