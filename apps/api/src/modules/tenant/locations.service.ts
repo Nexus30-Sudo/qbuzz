@@ -91,6 +91,7 @@ export class LocationsService {
           region: input.address?.region ?? null,
           postalCode: input.address?.postalCode ?? null,
           countryCode: input.address?.countryCode ?? null,
+          reviewUrl: input.reviewUrl ?? null,
         })
         .returning();
     } catch (error) {
@@ -129,6 +130,7 @@ export class LocationsService {
     if (input.name !== undefined) changes.name = input.name;
     if (input.timezone !== undefined) changes.timezone = input.timezone;
     if (input.status !== undefined) changes.status = input.status;
+    if (input.reviewUrl !== undefined) changes.reviewUrl = input.reviewUrl;
     if (input.address !== undefined) {
       const { line1, line2, city, region, postalCode, countryCode } = input.address;
       if (line1 !== undefined) changes.addressLine1 = line1;
