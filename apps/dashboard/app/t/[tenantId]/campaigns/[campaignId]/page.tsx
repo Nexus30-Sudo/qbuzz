@@ -31,6 +31,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
+import { LookAndFeelRow } from '../../../../../components/game-setup';
 import { describeEffects } from '../../../../../components/wheel-style-picker';
 import {
   customerUrl,
@@ -401,7 +402,29 @@ export default function CampaignPage() {
               </div>
             </dl>
           </Card>
-          {wheel === null ? null : (
+          {wheel === null ? (
+            data.gameType === 'spin-win' ? null : (
+              <Card>
+                <CardHeader title="Look and feel" />
+                <div className="p-5">
+                  <LookAndFeelRow
+                    game={data.gameType}
+                    appearance={data.appearance}
+                    action={
+                      can('campaign.edit') && data.status !== 'ended' ? (
+                        <Link
+                          href={`/t/${tenantId}/campaigns/${campaignId}/style`}
+                          className="text-sm font-medium text-brand hover:underline"
+                        >
+                          Change style
+                        </Link>
+                      ) : undefined
+                    }
+                  />
+                </div>
+              </Card>
+            )
+          ) : (
             <Card>
               <CardHeader title="Wheel style" />
               <div className="flex flex-col gap-3 p-5">

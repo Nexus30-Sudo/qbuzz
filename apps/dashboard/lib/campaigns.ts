@@ -1,4 +1,4 @@
-import type { Campaign, CampaignStatus } from '@qbuzz/contracts';
+import type { Campaign, CampaignStatus, GameType } from '@qbuzz/contracts';
 import type { Tone } from '@qbuzz/ui';
 
 export interface Page<T> {
@@ -24,11 +24,34 @@ export const STATUS_TONES: Record<CampaignStatus, Tone> = {
 export const DEMO_NOTICE = 'Demo campaign: vouchers are for practice, not real rewards.';
 
 /** How each game is named to owners and staff. */
-export const GAME_NAMES: Record<Campaign['gameType'], string> = {
+export const GAME_NAMES: Record<GameType, string> = {
   'spin-win': 'Spin & Win',
   'scratch-win': 'Scratch & Win',
   'mystery-box': 'Mystery Box',
 };
+
+/** The game picker's cards, in order (approved mockup "Dashboard · new campaign: choose the game"). */
+export const GAME_CHOICES: readonly { game: GameType; description: string; isNew: boolean }[] = [
+  { game: 'spin-win', description: 'Customers spin a wheel of prizes.', isNew: false },
+  {
+    game: 'scratch-win',
+    description: 'Customers scratch a card with a finger to see their prize.',
+    isNew: true,
+  },
+  {
+    game: 'mystery-box',
+    description: 'Customers pick one of 3 to 8 boxes and open it.',
+    isNew: true,
+  },
+];
+
+/** How much of a scratch card is scratched before it clears, as offered to owners. */
+export const REVEAL_CHOICES = [40, 60, 80] as const;
+export const MIN_BOXES = 3;
+export const MAX_BOXES = 8;
+/** Scratch & Win and Mystery Box take 2 to 12 results. */
+export const MIN_RESULTS = 2;
+export const MAX_RESULTS = 12;
 
 /** A campaign that plays Spin & Win. */
 export type SpinCampaign = Extract<Campaign, { gameType: 'spin-win' }>;
@@ -112,6 +135,22 @@ export function defaultSlices(): SliceDraft[] {
   ];
 }
 
+/** A scratch card's or a box's results to start from: two prizes and a no-prize result. */
+export function defaultResults(): SliceDraft[] {
+  const row = (label: string, chance: string, prizeName = '', stock = '') => ({
+    id: newSliceId(),
+    label,
+    chance,
+    prizeName,
+    stock,
+  });
+  return [
+    row('Free filter coffee', '20', 'Free filter coffee', '50'),
+    row('10% off your bill', '30', '10% off your bill', '100'),
+    row('Better luck next time', '50'),
+  ];
+}
+
 /** Percentage text → basis points (10,000 = 100%), or NaN when it is not a number. */
 export function toBasisPoints(chance: string): number {
   const value = Number(chance.replace(',', '.'));
@@ -150,6 +189,49 @@ export function toSpinWinSetup(slices: readonly SliceDraft[], fallbackSliceId: s
       };
     }),
   };
+}
+
+/** The fallback a draft uses: the chosen no-prize row, or the first one. */
+export function fallbackOf(rows: readonly SliceDraft[], chosen: string): string {
+  const empty = rows.filter((row) => row.prizeName.trim() === '');
+  return empty.some((row) => row.id === chosen) ? chosen : (empty[0]?.id ?? '');
+}
+
+/** Chances in basis points; 10,000 is 100%. */
+export function totalOf(rows: readonly SliceDraft[]): number {
+  return rows.reduce((sum, row) => sum + (toBasisPoints(row.chance) || 0), 0);
+}
+
+/** The request body for Scratch & Win's or Mystery Box's results (spread into its settings). */
+export function toResultsSetup(results: readonly SliceDraft[], fallbackResultId: string) {
+  return {
+    fallbackResultId,
+    results: results.map((result) => {
+      const label = result.label.trim();
+      const prizeName = result.prizeName.trim();
+      const prize = prizeName === '' ? null : { name: prizeName, stock: Number(result.stock || 0) };
+      const accessibleLabel = (
+        prize === null ? `${label}: no prize this time` : `${label}: you win ${prize.name}`
+      ).slice(0, 120);
+      return {
+        id: result.id,
+        label,
+        accessibleLabel,
+        weightBasisPoints: toBasisPoints(result.chance),
+        prize,
+      };
+    }),
+  };
+}
+
+/** The chances of a draft's rows, as Chances & rules shows them in the phone preview. */
+export function previewChances(rows: readonly SliceDraft[]) {
+  return rows.map((row) => ({
+    id: row.id,
+    label: row.label || '…',
+    oddsPercent: (toBasisPoints(row.chance) || 0) / 100,
+    prizeName: row.prizeName.trim() === '' ? null : row.prizeName.trim(),
+  }));
 }
 
 export function formatPercent(basisPoints: number): string {

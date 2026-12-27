@@ -2,12 +2,15 @@
 
 import {
   DEFAULT_APPEARANCE,
+  DEFAULT_BOX_COUNT,
+  DEFAULT_REVEAL_PERCENT,
   DEFAULT_SPIN_DURATION_MS,
   type Campaign,
   type CampaignAppearance,
+  type GameType,
   type Location,
 } from '@qbuzz/contracts';
-import { Alert, Button, Card, CardHeader, PageHeader, SelectField, TextField, cn } from '@qbuzz/ui';
+import { Alert, Button, Card, CardHeader, PageHeader, SelectField, TextField } from '@qbuzz/ui';
 import { ApiError } from '@qbuzz/ui/api';
 import { useResource, useSession } from '@qbuzz/ui/session';
 import {
@@ -20,7 +23,16 @@ import {
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { PhonePreview } from '../../../../../components/phone-preview';
+import { ChanceEditor } from '../../../../../components/chance-editor';
+import {
+  BoxCountField,
+  GAME_STYLE_MOODS,
+  GamePicker,
+  GameThumb,
+  LookAndFeelRow,
+  RevealChoices,
+} from '../../../../../components/game-setup';
+import { PhonePreview, type PreviewGame } from '../../../../../components/phone-preview';
 import {
   BrandColorFields,
   CelebrationChoices,
@@ -29,17 +41,29 @@ import {
   withStyle,
 } from '../../../../../components/wheel-style-picker';
 import {
+  defaultResults,
   defaultSlices,
   DEMO_NOTICE,
-  newSliceId,
-  toBasisPoints,
+  fallbackOf,
+  MAX_RESULTS,
+  MIN_RESULTS,
+  previewChances,
+  toResultsSetup,
   toSpinWinSetup,
+  totalOf,
   type Page,
   type SliceDraft,
 } from '../../../../../lib/campaigns';
 
 const MIN_SLICES = 4;
 const MAX_SLICES = 12;
+
+/** Where each game's settings go in the request, and where its errors come back. */
+const FIELD: Record<GameType, 'spinWin' | 'scratchWin' | 'mysteryBox'> = {
+  'spin-win': 'spinWin',
+  'scratch-win': 'scratchWin',
+  'mystery-box': 'mysteryBox',
+};
 
 export default function NewCampaignPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -48,15 +72,22 @@ export default function NewCampaignPage() {
   const locations = useResource(`locations:${tenantId}`, () =>
     api.get<Page<Location>>(`/v1/tenants/${tenantId}/locations?status=active&limit=100`),
   );
+  const [game, setGame] = useState<GameType>('spin-win');
   const [name, setName] = useState('');
   const [locationId, setLocationId] = useState('');
   const [slices, setSlices] = useState<SliceDraft[]>(defaultSlices);
-  const [fallbackId, setFallbackId] = useState('');
+  const [sliceFallback, setSliceFallback] = useState('');
+  // Scratch & Win and Mystery Box share one list, so switching between them keeps it.
+  const [results, setResults] = useState<SliceDraft[]>(defaultResults);
+  const [resultFallback, setResultFallback] = useState('');
+  const [revealPercent, setRevealPercent] = useState(DEFAULT_REVEAL_PERCENT);
+  const [boxCount, setBoxCount] = useState(DEFAULT_BOX_COUNT);
   const [appearance, setAppearance] = useState<CampaignAppearance>(() => ({
     style: DEFAULT_APPEARANCE.style,
     effects: { ...DEFAULT_APPEARANCE.effects },
     shine: 'glossy',
   }));
+  const [showStyles, setShowStyles] = useState(false);
   // One key per attempt: a double-click or retry cannot create two campaigns.
   const [idempotencyKey, setIdempotencyKey] = useState(() => api.newIdempotencyKey());
   const [busy, setBusy] = useState(false);
@@ -64,12 +95,9 @@ export default function NewCampaignPage() {
 
   const activeLocations = locations.data?.items ?? [];
   const chosenLocation = locationId || activeLocations[0]?.id || '';
-  const noPrizeSlices = slices.filter((slice) => slice.prizeName.trim() === '');
-  const fallback = noPrizeSlices.some((slice) => slice.id === fallbackId)
-    ? fallbackId
-    : (noPrizeSlices[0]?.id ?? '');
-  const total = slices.reduce((sum, slice) => sum + (toBasisPoints(slice.chance) || 0), 0);
-  const totalOk = total === 10_000;
+  const wheel = game === 'spin-win';
+  const rows = wheel ? slices : results;
+  const totalOk = totalOf(rows) === 10_000;
   const wheelTheme = wheelThemeFor(appearance.style, appearance.brand);
   const wheelSlices = slices.map((slice) => ({ id: slice.id, label: slice.label || '…' }));
   const tenantName =
@@ -77,11 +105,24 @@ export default function NewCampaignPage() {
       ? (state.session.memberships.find((m) => m.tenantId === tenantId)?.tenantName ?? '')
       : '';
   const locationName = activeLocations.find((item) => item.id === chosenLocation)?.name ?? '';
+  const field = FIELD[game];
+  const gameErrors =
+    error?.problem?.errors?.filter((item) => item.path.startsWith(`body.${field}`)) ?? [];
+  const previewGame: PreviewGame =
+    game === 'spin-win'
+      ? { type: game, spinDurationMs: DEFAULT_SPIN_DURATION_MS }
+      : game === 'scratch-win'
+        ? { type: game, revealPercent }
+        : { type: game, boxCount };
 
-  function update(id: string, change: Partial<SliceDraft>) {
-    setSlices((current) =>
-      current.map((slice) => (slice.id === id ? { ...slice, ...change } : slice)),
-    );
+  function settings() {
+    if (game === 'spin-win') {
+      return { gameType: game, spinWin: toSpinWinSetup(slices, fallbackOf(slices, sliceFallback)) };
+    }
+    const chances = toResultsSetup(results, fallbackOf(results, resultFallback));
+    return game === 'scratch-win'
+      ? { gameType: game, scratchWin: { ...chances, revealPercent } }
+      : { gameType: game, mysteryBox: { ...chances, boxCount } };
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -91,13 +132,7 @@ export default function NewCampaignPage() {
     try {
       const campaign = await api.post<Campaign>(
         `/v1/tenants/${tenantId}/campaigns`,
-        {
-          name,
-          locationId: chosenLocation,
-          gameType: 'spin-win',
-          spinWin: toSpinWinSetup(slices, fallback),
-          appearance,
-        },
+        { name, locationId: chosenLocation, ...settings(), appearance },
         { idempotencyKey },
       );
       router.push(`/t/${tenantId}/campaigns/${campaign.id}`);
@@ -108,14 +143,54 @@ export default function NewCampaignPage() {
     }
   }
 
-  const wheelErrors =
-    error?.problem?.errors?.filter((item) => item.path.startsWith('body.spinWin')) ?? [];
+  const styleExtras = (
+    <>
+      {appearance.style === 'brand' && appearance.brand !== undefined ? (
+        <div className="border-t border-line pt-5">
+          <h3 className="mb-1 text-base font-bold text-ink">Your brand colours</h3>
+          <BrandColorFields
+            value={appearance.brand}
+            onChange={(brand) => setAppearance((current) => ({ ...current, brand }))}
+          />
+        </div>
+      ) : null}
+      {wheel ? (
+        <div className="border-t border-line pt-5">
+          <h3 className="text-base font-bold text-ink">Shine</h3>
+          <p className="mt-1 mb-3 text-sm text-ink-muted">
+            How shiny the wheel looks. Words stay easy to read at every level: a thin outline
+            appears only where the shine needs it.
+          </p>
+          <div className="max-w-sm">
+            <ShineChoices
+              value={appearance.shine ?? 'glossy'}
+              onChange={(shine) => setAppearance((current) => ({ ...current, shine }))}
+              style={appearance.style}
+              brand={appearance.brand}
+              slices={wheelSlices}
+            />
+          </div>
+        </div>
+      ) : null}
+      <div className="border-t border-line pt-5">
+        <h3 className="text-base font-bold text-ink">Celebration</h3>
+        <p className="mt-1 mb-3 text-sm text-ink-muted">
+          What happens around the game. Customers who prefer less motion always get a calm version.
+        </p>
+        <CelebrationChoices
+          game={game}
+          value={appearance.effects}
+          onChange={(effects) => setAppearance((current) => ({ ...current, effects }))}
+        />
+      </div>
+    </>
+  );
 
   return (
     <>
       <PageHeader
-        title="New Spin & Win campaign"
-        description="Set the wheel, the odds and the demo prizes. Customers see every chance before they spin."
+        title="New campaign"
+        description="Choose a game, then set its chances and demo prizes. Customers see every chance before they play."
         actions={
           <Link
             href={`/t/${tenantId}/campaigns`}
@@ -136,6 +211,21 @@ export default function NewCampaignPage() {
               {error.message}
             </Alert>
           ) : null}
+          <Card>
+            <CardHeader
+              title="Choose a game"
+              description="Prizes, chances, vouchers and the counter app work the same way in every game."
+            />
+            <div className="p-5">
+              <GamePicker
+                value={game}
+                onChange={(next) => {
+                  setGame(next);
+                  setError(null);
+                }}
+              />
+            </div>
+          </Card>
           <Card>
             <CardHeader title="Basics" />
             <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -161,172 +251,147 @@ export default function NewCampaignPage() {
             </div>
           </Card>
 
-          <Card>
-            <CardHeader
-              title="Wheel"
-              description="4 to 12 slices. Leave the prize empty for a no-prize slice."
-            />
-            <div className="flex flex-col gap-3 p-5">
-              {wheelErrors.length > 0 ? (
-                <Alert tone="danger" title="Check the wheel">
-                  <ul className="list-disc pl-5">
-                    {wheelErrors.map((item) => (
-                      <li key={`${item.path}:${item.message}`}>{item.message}</li>
-                    ))}
-                  </ul>
-                </Alert>
-              ) : null}
-              <ol className="flex flex-col gap-3">
-                {slices.map((slice, index) => {
-                  const hasPrize = slice.prizeName.trim() !== '';
-                  return (
-                    <li
-                      key={slice.id}
-                      className="grid grid-cols-2 items-end gap-3 rounded-lg border border-line p-3 sm:grid-cols-[1.4fr_0.7fr_1.4fr_0.7fr_auto]"
-                    >
-                      <TextField
-                        label={`Slice ${index + 1} label`}
-                        value={slice.label}
-                        maxLength={40}
-                        onChange={(event) => update(slice.id, { label: event.target.value })}
-                      />
-                      <TextField
-                        label="Chance %"
-                        inputMode="decimal"
-                        value={slice.chance}
-                        onChange={(event) => update(slice.id, { chance: event.target.value })}
-                      />
-                      <TextField
-                        label="Prize (demo)"
-                        placeholder="No prize"
-                        value={slice.prizeName}
-                        maxLength={80}
-                        onChange={(event) => update(slice.id, { prizeName: event.target.value })}
-                      />
-                      <TextField
-                        label="Stock"
-                        inputMode="numeric"
-                        disabled={!hasPrize}
-                        value={hasPrize ? slice.stock : ''}
-                        onChange={(event) => update(slice.id, { stock: event.target.value })}
-                      />
-                      <div className="flex items-center gap-2 pb-1">
-                        <span
-                          aria-hidden="true"
-                          className="size-5 rounded-full border border-line"
-                          style={{
-                            backgroundColor: sliceSwatch(wheelTheme, index, slices.length),
-                          }}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={slices.length <= MIN_SLICES}
-                          aria-label={`Remove slice ${index + 1}`}
-                          onClick={() =>
-                            setSlices((current) => current.filter((item) => item.id !== slice.id))
-                          }
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={slices.length >= MAX_SLICES}
-                  onClick={() =>
-                    setSlices((current) => [
-                      ...current,
-                      {
-                        id: newSliceId(),
-                        label: 'Try again',
-                        chance: '0',
-                        prizeName: '',
-                        stock: '',
-                      },
-                    ])
-                  }
-                >
-                  Add slice
-                </Button>
-                <p
-                  role="status"
-                  className={cn('text-sm font-semibold', totalOk ? 'text-success' : 'text-danger')}
-                >
-                  Chances total {(total / 100).toFixed(2)}%
-                  {totalOk ? '' : ' (must be exactly 100%)'}
-                </p>
-              </div>
-              <SelectField
-                label="When a prize runs out, land on"
-                hint="Must be a no-prize slice. The wheel never re-spins."
-                value={fallback}
-                error={error?.fieldError('body.spinWin.fallbackSliceId')}
-                onChange={(event) => setFallbackId(event.target.value)}
-                options={noPrizeSlices.map((slice) => ({
-                  value: slice.id,
-                  label: slice.label || 'Unnamed slice',
-                }))}
+          {game === 'spin-win' ? (
+            <Card>
+              <CardHeader
+                title="Wheel"
+                description="4 to 12 slices. Leave the prize empty for a no-prize slice."
               />
-            </div>
-          </Card>
-          <Card>
-            <CardHeader
-              title="Look and feel"
-              description="How the wheel looks and feels to customers. Odds, prizes and stock stay exactly the same whichever style you choose."
-            />
-            <div className="flex flex-col gap-6 p-5">
-              <WheelStyleChoices
-                value={appearance.style}
-                onChange={(style) => setAppearance((current) => withStyle(current, style))}
-                slices={wheelSlices}
-                brand={appearance.brand}
-                shine={appearance.shine ?? 'glossy'}
-              />
-              {appearance.style === 'brand' && appearance.brand !== undefined ? (
-                <div className="border-t border-line pt-5">
-                  <h3 className="mb-1 text-base font-bold text-ink">Your brand colours</h3>
-                  <BrandColorFields
-                    value={appearance.brand}
-                    onChange={(brand) => setAppearance((current) => ({ ...current, brand }))}
-                  />
-                </div>
-              ) : null}
-              <div className="border-t border-line pt-5">
-                <h3 className="text-base font-bold text-ink">Shine</h3>
-                <p className="mt-1 mb-3 text-sm text-ink-muted">
-                  How shiny the wheel looks. Words stay easy to read at every level: a thin outline
-                  appears only where the shine needs it.
-                </p>
-                <div className="max-w-sm">
-                  <ShineChoices
-                    value={appearance.shine ?? 'glossy'}
-                    onChange={(shine) => setAppearance((current) => ({ ...current, shine }))}
-                    style={appearance.style}
-                    brand={appearance.brand}
-                    slices={wheelSlices}
-                  />
-                </div>
-              </div>
-              <div className="border-t border-line pt-5">
-                <h3 className="text-base font-bold text-ink">Celebration</h3>
-                <p className="mt-1 mb-3 text-sm text-ink-muted">
-                  What happens around the spin. Customers who prefer less motion always get a calm
-                  version.
-                </p>
-                <CelebrationChoices
-                  value={appearance.effects}
-                  onChange={(effects) => setAppearance((current) => ({ ...current, effects }))}
+              <div className="p-5">
+                <ChanceEditor
+                  rows={slices}
+                  onChange={setSlices}
+                  rowLabel={(index) => `Slice ${index + 1} label`}
+                  noun="slice"
+                  min={MIN_SLICES}
+                  max={MAX_SLICES}
+                  addLabel="Add slice"
+                  swatch={(index) => sliceSwatch(wheelTheme, index, slices.length)}
+                  fallbackId={sliceFallback}
+                  onFallbackChange={setSliceFallback}
+                  fallbackLabel="When a prize runs out, land on"
+                  fallbackHint="Must be a no-prize slice. The wheel never re-spins."
+                  fallbackError={error?.fieldError('body.spinWin.fallbackSliceId')}
+                  errors={gameErrors}
+                  errorTitle="Check the wheel"
                 />
               </div>
-            </div>
-          </Card>
+            </Card>
+          ) : null}
+
+          {game === 'mystery-box' ? (
+            <Card>
+              <CardHeader
+                title="How many boxes"
+                description="3 to 8. Customers pick one and open it."
+              />
+              <div className="p-5">
+                <BoxCountField value={boxCount} onChange={setBoxCount} />
+              </div>
+            </Card>
+          ) : null}
+
+          {game === 'spin-win' ? null : (
+            <Card>
+              <CardHeader
+                title={game === 'scratch-win' ? 'What the card can show' : 'What can be inside'}
+                description={`2 to 12 results. Leave the prize empty for a no-prize result. Customers see every chance before they ${game === 'scratch-win' ? 'scratch' : 'pick'}.`}
+              />
+              <div className="flex flex-col gap-4 p-5">
+                <ChanceEditor
+                  rows={results}
+                  onChange={setResults}
+                  rowLabel={(index) =>
+                    `Result ${index + 1} · ${game === 'scratch-win' ? 'shown on the card' : 'shown in the box'}`
+                  }
+                  noun="result"
+                  min={MIN_RESULTS}
+                  max={MAX_RESULTS}
+                  addLabel="Add a result"
+                  fallbackId={resultFallback}
+                  onFallbackChange={setResultFallback}
+                  fallbackLabel="When a prize runs out, show"
+                  fallbackHint={`Must be a no-prize result. The ${game === 'scratch-win' ? 'card' : 'box'} is never drawn again.`}
+                  fallbackError={error?.fieldError(`body.${field}.fallbackResultId`)}
+                  errors={gameErrors}
+                  errorTitle={game === 'scratch-win' ? 'Check the card' : 'Check the boxes'}
+                  stacked
+                />
+                {game === 'mystery-box' ? (
+                  <Alert tone="info" title="Every box has the same chances">
+                    The box a customer opens never changes what they get, and the other boxes are
+                    never opened to show what they “had”.
+                  </Alert>
+                ) : null}
+              </div>
+            </Card>
+          )}
+
+          {game === 'scratch-win' ? (
+            <Card>
+              <CardHeader
+                title="When the card clears"
+                description="Customers scratch this much, then the rest clears by itself. “Reveal it all” is always there for anyone who can’t scratch."
+              />
+              <div className="p-5">
+                <RevealChoices value={revealPercent} onChange={setRevealPercent} />
+              </div>
+            </Card>
+          ) : null}
+
+          {game === 'spin-win' ? (
+            <Card>
+              <CardHeader
+                title="Look and feel"
+                description="How the wheel looks and feels to customers. Odds, prizes and stock stay exactly the same whichever style you choose."
+              />
+              <div className="flex flex-col gap-6 p-5">
+                <WheelStyleChoices
+                  value={appearance.style}
+                  onChange={(style) => setAppearance((current) => withStyle(current, style))}
+                  slices={wheelSlices}
+                  brand={appearance.brand}
+                  shine={appearance.shine ?? 'glossy'}
+                />
+                {styleExtras}
+              </div>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader title="Look and feel" />
+              <div className="flex flex-col gap-6 p-5">
+                <LookAndFeelRow
+                  game={game}
+                  appearance={appearance}
+                  action={
+                    <button
+                      type="button"
+                      aria-expanded={showStyles}
+                      onClick={() => setShowStyles((value) => !value)}
+                      className="self-start text-sm font-bold text-brand hover:underline"
+                    >
+                      {showStyles ? 'Done' : 'Change style'}
+                    </button>
+                  }
+                />
+                {showStyles ? (
+                  <>
+                    <WheelStyleChoices
+                      value={appearance.style}
+                      onChange={(style) => setAppearance((current) => withStyle(current, style))}
+                      slices={wheelSlices}
+                      brand={appearance.brand}
+                      preview={(style, colors) => (
+                        <GameThumb game={game} style={style} brand={colors} width={200} />
+                      )}
+                      moods={GAME_STYLE_MOODS}
+                    />
+                    {styleExtras}
+                  </>
+                ) : null}
+              </div>
+            </Card>
+          )}
           <div>
             <Button type="submit" loading={busy} disabled={!totalOk || name.trim().length < 2}>
               Create draft
@@ -339,19 +404,28 @@ export default function NewCampaignPage() {
             <CardHeader title="Preview" description="What customers will see" />
             <div className="flex flex-col gap-4 p-5">
               <div
-                className="flex items-center justify-center rounded-xl p-5"
+                className="flex min-h-48 items-center justify-center rounded-xl p-5"
                 style={{ background: stageThemeFor(appearance.style, appearance.brand).background }}
               >
-                <SpinWheel
-                  wheelStyle={appearance.style}
-                  {...(appearance.brand === undefined ? {} : { brandColors: appearance.brand })}
-                  shine={appearance.shine ?? 'glossy'}
-                  label="Wheel preview"
-                  rotation={0}
-                  spinning={false}
-                  durationMs={4000}
-                  slices={wheelSlices}
-                />
+                {game === 'spin-win' ? (
+                  <SpinWheel
+                    wheelStyle={appearance.style}
+                    {...(appearance.brand === undefined ? {} : { brandColors: appearance.brand })}
+                    shine={appearance.shine ?? 'glossy'}
+                    label="Wheel preview"
+                    rotation={0}
+                    spinning={false}
+                    durationMs={4000}
+                    slices={wheelSlices}
+                  />
+                ) : (
+                  <GameThumb
+                    game={game}
+                    style={appearance.style}
+                    brand={appearance.brand}
+                    width={230}
+                  />
+                )}
               </div>
               <p className="text-sm text-ink-muted">
                 Style:{' '}
@@ -361,13 +435,8 @@ export default function NewCampaignPage() {
                 appearance={appearance}
                 businessLine={[tenantName, locationName].filter(Boolean).join(' · ')}
                 title={name.trim() || 'Your campaign'}
-                slices={slices.map((slice) => ({
-                  id: slice.id,
-                  label: slice.label || '…',
-                  oddsPercent: (toBasisPoints(slice.chance) || 0) / 100,
-                  prizeName: slice.prizeName.trim() === '' ? null : slice.prizeName.trim(),
-                }))}
-                spinDurationMs={DEFAULT_SPIN_DURATION_MS}
+                slices={previewChances(rows)}
+                game={previewGame}
                 notice={DEMO_NOTICE}
               />
             </div>

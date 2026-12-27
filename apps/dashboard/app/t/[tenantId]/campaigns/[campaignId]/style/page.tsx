@@ -13,7 +13,8 @@ import { STYLE_INFO } from '@qbuzz/ui/spin-wheel';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { PhonePreview } from '../../../../../../components/phone-preview';
+import { GAME_STYLE_MOODS, GameThumb } from '../../../../../../components/game-setup';
+import { PhonePreview, type PreviewGame } from '../../../../../../components/phone-preview';
 import {
   BrandColorFields,
   CelebrationChoices,
@@ -21,7 +22,7 @@ import {
   WheelStyleChoices,
   withStyle,
 } from '../../../../../../components/wheel-style-picker';
-import { DEMO_NOTICE, type Campaign, type Page } from '../../../../../../lib/campaigns';
+import { DEMO_NOTICE, oddsOf, type Campaign, type Page } from '../../../../../../lib/campaigns';
 
 const EFFECT_KEYS = ['lights', 'confetti', 'sound', 'vibration'] as const;
 
@@ -49,8 +50,23 @@ function saveProblem(caught: unknown): string {
   return caught instanceof ApiError ? caught.message : 'Could not save the style. Try again.';
 }
 
-/** Pick how a campaign's wheel looks and feels. Odds and prizes are not touched. */
-export default function WheelStylePage() {
+/** What the phone preview plays for a campaign. */
+function previewGameOf(campaign: Campaign): PreviewGame {
+  switch (campaign.gameType) {
+    case 'spin-win':
+      return { type: campaign.gameType, spinDurationMs: campaign.spinWin.spinDurationMs };
+    case 'scratch-win':
+      return { type: campaign.gameType, revealPercent: campaign.scratchWin.revealPercent };
+    case 'mystery-box':
+      return { type: campaign.gameType, boxCount: campaign.mysteryBox.boxCount };
+  }
+}
+
+/**
+ * Pick how a campaign's game looks and feels: the wheel, the scratch card or the boxes. Odds and
+ * prizes are not touched.
+ */
+export default function StylePage() {
   const { tenantId, campaignId } = useParams<{ tenantId: string; campaignId: string }>();
   const { state, api } = useSession();
   const membership =
@@ -85,14 +101,16 @@ export default function WheelStylePage() {
     );
   }
 
-  if (data.gameType !== 'spin-win') {
-    return (
-      <Alert tone="info" title="Wheel styles are for Spin & Win">
-        This campaign plays another game. Its look is chosen with that game&apos;s screens.
-      </Alert>
-    );
-  }
-  const wheel = data.spinWin;
+  const game = data.gameType;
+  const odds = oddsOf(data);
+  const slices = odds.rows.map((row) => ({ id: row.id, label: row.label }));
+  const heading = game === 'spin-win' ? 'Wheel style' : 'Look and feel';
+  const thing =
+    game === 'spin-win'
+      ? 'the wheel looks'
+      : game === 'scratch-win'
+        ? 'the card looks'
+        : 'the boxes look';
   const ended = data.status === 'ended';
   const locked = ended || !canEdit;
   const chosen = draft ?? data.appearance;
@@ -137,12 +155,12 @@ export default function WheelStylePage() {
         </Link>
         <span aria-hidden="true">/</span>
         <span aria-current="page" className="font-semibold text-ink">
-          Wheel style
+          {heading}
         </span>
       </nav>
       <PageHeader
-        title="Wheel style"
-        description="Pick how the wheel looks and feels to your customers. Odds, prizes and stock stay exactly the same whichever style you choose."
+        title={heading}
+        description={`Pick how ${thing} and feels to your customers. Odds, prizes and stock stay exactly the same whichever style you choose.`}
       />
       {ended ? (
         <Alert tone="info" title="This campaign has ended" className="mb-6">
@@ -159,10 +177,18 @@ export default function WheelStylePage() {
           <WheelStyleChoices
             value={chosen.style}
             onChange={(style) => choose(withStyle(chosen, style))}
-            slices={wheel.slices}
+            slices={slices}
             brand={chosen.brand}
             shine={chosen.shine ?? 'glossy'}
             disabled={locked}
+            {...(game === 'spin-win'
+              ? {}
+              : {
+                  preview: (style: CampaignAppearance['style'], colors: BrandColors) => (
+                    <GameThumb game={game} style={style} brand={colors} width={200} />
+                  ),
+                  moods: GAME_STYLE_MOODS,
+                })}
           />
         </div>
 
@@ -177,28 +203,31 @@ export default function WheelStylePage() {
               />
             </Card>
           ) : null}
-          <Card className="p-5">
-            <h2 className="text-[17px] font-extrabold text-ink">Shine</h2>
-            <p className="mt-1 mb-3.5 text-sm leading-normal text-ink-muted">
-              How shiny the wheel looks. Words stay easy to read at every level: a thin outline
-              appears only where the shine needs it.
-            </p>
-            <ShineChoices
-              value={chosen.shine ?? 'glossy'}
-              onChange={(shine) => choose({ ...chosen, shine })}
-              style={chosen.style}
-              brand={chosen.brand}
-              slices={wheel.slices}
-              disabled={locked}
-            />
-          </Card>
+          {game === 'spin-win' ? (
+            <Card className="p-5">
+              <h2 className="text-[17px] font-extrabold text-ink">Shine</h2>
+              <p className="mt-1 mb-3.5 text-sm leading-normal text-ink-muted">
+                How shiny the wheel looks. Words stay easy to read at every level: a thin outline
+                appears only where the shine needs it.
+              </p>
+              <ShineChoices
+                value={chosen.shine ?? 'glossy'}
+                onChange={(shine) => choose({ ...chosen, shine })}
+                style={chosen.style}
+                brand={chosen.brand}
+                slices={slices}
+                disabled={locked}
+              />
+            </Card>
+          ) : null}
           <Card className="p-5">
             <h2 className="text-[17px] font-extrabold text-ink">Celebration</h2>
             <p className="mt-1 mb-3.5 text-sm leading-normal text-ink-muted">
-              What happens around the spin. Customers who prefer less motion always get a calm
+              What happens around the game. Customers who prefer less motion always get a calm
               version.
             </p>
             <CelebrationChoices
+              game={game}
               value={chosen.effects}
               onChange={(effects) => choose({ ...chosen, effects })}
               disabled={locked}
@@ -216,14 +245,13 @@ export default function WheelStylePage() {
               appearance={chosen}
               businessLine={[membership?.tenantName, locationName].filter(Boolean).join(' · ')}
               title={data.name}
-              slices={wheel.slices.map((slice) => ({
-                id: slice.id,
-                label: slice.label,
-                oddsPercent: slice.weightBasisPoints / 100,
-                prizeName:
-                  slice.prizeId === null ? null : (prizeById.get(slice.prizeId)?.name ?? null),
+              slices={odds.rows.map((row) => ({
+                id: row.id,
+                label: row.label,
+                oddsPercent: row.weightBasisPoints / 100,
+                prizeName: row.prizeId === null ? null : (prizeById.get(row.prizeId)?.name ?? null),
               }))}
-              spinDurationMs={wheel.spinDurationMs}
+              game={previewGameOf(data)}
               {...(data.demoMode ? { notice: DEMO_NOTICE } : {})}
             />
             {locked ? null : (
