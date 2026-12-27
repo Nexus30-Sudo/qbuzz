@@ -128,3 +128,28 @@ roles and audit), 2 UI tests (cancelled ticket and list, "Your voucher" after a 
 (periods, labels, times, codes as typed, CSV quoting and formula safety, both CSV layouts). A browser run on production
 builds covered finance, the owner, the customer and the counter (screens in `docs/design/rewards/`). Totals: 171 unit
 tests, 126 integration tests.
+
+## Sprint 3 — Scratch & Win and Mystery Box (27 Dec 2026)
+
+The owner set the join options and real prizes aside for now and asked to move to the next item (D-036). The plan's
+next item after redemption is more game modules, so this sprint adds G02 Scratch & Win and G04 Mystery Box (QB-114) on
+the same rules, vouchers and stock as the wheel. Branch `feat/QB-114-scratch-and-mystery-box`, PR #5, stacked on PR #4.
+Server first; the customer and dashboard screens are mocked up for the owner before they are built (D-021).
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Game rules for both games | done | Same odds rules and no-prize fallback as the wheel; a scratch card clears after 60% is scratched (30–90%); 3 to 8 boxes, 4 by default |
+| Saving the games | done (server) | Each game's settings under its own name, checked with errors at the exact field; a draft keeps its game (D-037) |
+| Playing the games | done (server) | One `/complete` call for every game; Mystery Box sends the box opened, which never changes the result; the first tap decides (D-038) |
+| Vouchers and stock | done (server) | Same as the wheel: a voucher with every win, stock never oversold |
+| Customer screens | **waiting for approval** | Mockup sent 27 Dec. Until they are built, these campaigns show "This game opens soon" |
+| Dashboard game picker and settings | **waiting for approval** | Mockup sent 27 Dec. The campaign page already lists either game's results and names the game |
+| Fix: closed idle database connections | done | A connection closed by the server no longer stops the API or worker (found by the tests) |
+
+**Tests added:** 11 API integration tests (both games saved with their prizes and defaults; exact errors for odds,
+fallback, stock, box count and reveal share; settings under the wrong game; a draft keeps its game; the customer sees
+odds and labels but never prize ids; one decision, a voucher and the same answer on retry; Scratch & Win and the wheel
+refuse a box; Mystery Box needs a box on offer and keeps the first; 8 taps at once on different boxes → one outcome,
+one voucher, stock taken once; 10 phones for the last prize → one winner), 11 game unit tests and 1 database test (the
+pool survives a closed connection). A browser run on production builds checked the wheel through `/complete`, the
+holding notice and the dashboard campaign pages. Totals: 182 unit tests, 138 integration tests.

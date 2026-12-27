@@ -40,6 +40,7 @@ Updated: 27 Dec 2026. Probability/impact: H/M/L. Review at every phase gate.
 | I-01 | GitHub repository and push access. | Code could not be pushed; CI could not run on GitHub. | Owner created `Nexus30-Sudo/qbuzz` and gave the Claude GitHub App access (26 Dec 2026). Code pushed, PR #1 open, CI green. | Resolved |
 | I-02 | Docker daemon is not available in the build sandbox. | `compose.yaml` validated with `docker compose config` but containers were not started here. | First run on a developer machine or in CI. | Open |
 | I-03 | ESLint 9 is deprecated; eslint-plugin-jsx-a11y does not support ESLint 10 yet. | Tooling upgrade blocked. | Track as TD-04. | Open |
+| I-04 | The database pool had no `error` listener, so a connection closed by the server (restart, failover) would have stopped the API or worker. Seen once as an uncaught error when tests dropped their databases. | A database restart in production would have taken the API down. | Fixed in PR #5: the pool always listens and the apps log a warning; a database test proves it. | Closed |
 
 ## Dependencies
 
