@@ -112,6 +112,7 @@ export class FeedbackService {
   async summary(query: FeedbackSummaryQuery): Promise<FeedbackSummaryBody> {
     const tx = RequestContext.tx();
     const principal = RequestContext.tenant();
+    const now = new Date();
     const rating = feedbackEntries.rating;
     const recommend = feedbackEntries.recommend;
     const stars = (value: number) => sql<number>`count(*) filter (where ${rating} = ${value})::int`;
@@ -131,8 +132,21 @@ export class FeedbackService {
         withComment: count(feedbackEntries.comment),
       })
       .from(feedbackEntries)
-      .where(filters(principal, query, new Date()));
+      .where(filters(principal, query, now));
     if (row === undefined) throw new Error('Feedback summary returned no row');
+    // For the campaign filter: every campaign with feedback here, whichever one is chosen.
+    const campaignChoices = await tx
+      .selectDistinct({ id: campaigns.id, name: campaigns.name })
+      .from(feedbackEntries)
+      .innerJoin(
+        campaigns,
+        and(
+          eq(campaigns.tenantId, feedbackEntries.tenantId),
+          eq(campaigns.id, feedbackEntries.campaignId),
+        ),
+      )
+      .where(filters(principal, { ...query, campaignId: undefined }, now))
+      .orderBy(campaigns.name, campaigns.id);
     const answered = row.answered;
     return {
       period: query.period,
@@ -148,6 +162,7 @@ export class FeedbackService {
           answered === 0 ? null : Math.round(((row.promoters - row.detractors) / answered) * 100),
       },
       withComment: row.withComment,
+      campaigns: campaignChoices,
     };
   }
 }

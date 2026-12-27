@@ -95,6 +95,11 @@ export const FeedbackSummary = z
       score: z.int().nullable(),
     }),
     withComment: z.int(),
+    /**
+     * Campaigns with feedback in the period and branches asked for (whatever campaign is chosen),
+     * for the campaign filter: branch managers cannot read the campaigns themselves.
+     */
+    campaigns: z.array(z.object({ id: Uuid, name: z.string() })),
   })
   .meta({ id: 'FeedbackSummary' });
 export type FeedbackSummary = z.infer<typeof FeedbackSummary>;

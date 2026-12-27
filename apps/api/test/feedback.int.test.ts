@@ -48,6 +48,7 @@ interface Summary {
     score: number | null;
   };
   withComment: number;
+  campaigns: { id: string; name: string }[];
 }
 interface View {
   location: { name: string; timeZone: string; reviewUrl: string | null };
@@ -409,7 +410,8 @@ describe('the feedback inbox', () => {
   it('sums up stars, the recommend score and comments', async () => {
     const response = await owner.get(`${tenantPath}/feedback/summary?campaignId=${shop.id}`);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
+    const { campaigns, ...summary } = response.body as Summary;
+    expect(summary).toEqual({
       period: '30d',
       count: 4,
       // (5 + 5 + 4 + 1) / 4 = 3.75, shown to one decimal.
@@ -418,17 +420,28 @@ describe('the feedback inbox', () => {
       // Two of three would recommend (9-10), one would not (0-6): 67% - 33% = 33.
       recommend: { answered: 3, promoters: 2, passives: 0, detractors: 1, score: 33 },
       withComment: 2,
-    } satisfies Summary);
+    } satisfies Omit<Summary, 'campaigns'>);
+    // The campaign filter's choices: every campaign with feedback, whichever one is chosen.
+    expect(campaigns).toEqual(
+      expect.arrayContaining([
+        { id: shop.id, name: 'Inbox Scratch' },
+        { id: other.id, name: 'Branch Two Scratch' },
+      ]),
+    );
+    const names = campaigns.map((campaign) => campaign.name);
+    expect(names).toEqual([...names].sort());
 
     const empty = await owner.get(`${tenantPath}/feedback/summary?campaignId=${newId()}`);
-    expect(empty.body).toEqual({
+    const { campaigns: still, ...none } = empty.body as Summary;
+    expect(none).toEqual({
       period: '30d',
       count: 0,
       averageRating: null,
       ratings: [0, 0, 0, 0, 0],
       recommend: { answered: 0, promoters: 0, passives: 0, detractors: 0, score: null },
       withComment: 0,
-    } satisfies Summary);
+    } satisfies Omit<Summary, 'campaigns'>);
+    expect(still).toEqual(campaigns);
   });
 
   it('counts only the chosen period', async () => {
@@ -480,7 +493,11 @@ describe('the feedback inbox', () => {
       world.tenantA.locationA2,
     ]);
     const summary = await manager.get(`${tenantPath}/feedback/summary?period=all`);
-    expect(summary.body).toMatchObject({ count: 1, ratings: [0, 1, 0, 0, 0] });
+    expect(summary.body).toMatchObject({
+      count: 1,
+      ratings: [0, 1, 0, 0, 0],
+      campaigns: [{ id: other.id, name: 'Branch Two Scratch' }],
+    });
     const elsewhere = await manager.get(
       `${tenantPath}/feedback?locationId=${world.tenantA.locationA1}`,
     );
