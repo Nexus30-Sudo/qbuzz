@@ -57,6 +57,8 @@ export interface PlayStageProps {
   children?: ReactNode;
   /** An extra button beside Chances & rules, e.g. "Your vouchers". */
   footerAction?: { label: string; onClick: () => void };
+  /** Shown under the result, above Chances & rules: the visit feedback. */
+  after?: ReactNode;
   /** page: fills the screen (customer app). phone: a fixed 390×844 frame (dashboard preview). */
   frame?: 'page' | 'phone';
 }
@@ -272,6 +274,7 @@ export function PlayStage({
   notice,
   children,
   footerAction,
+  after,
   frame = 'page',
 }: PlayStageProps) {
   const { style, effects, brand, shine } = appearance;
@@ -550,6 +553,7 @@ export function PlayStage({
             {phase === 'spinning' ? 'Good luck…' : busy ? 'One moment…' : 'Spin the wheel'}
           </button>
         ) : null}
+        {after === undefined ? null : <div className="mt-3">{after}</div>}
         <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2">
           {canSpin && phase === 'idle' ? (
             <span className="text-sm font-bold" style={{ color: stage.subtext }}>

@@ -63,6 +63,8 @@ export interface BoxStageProps {
   notice?: string;
   children?: ReactNode;
   footerAction?: { label: string; onClick: () => void };
+  /** Shown under the result, above Chances & rules: the visit feedback. */
+  after?: ReactNode;
   frame?: 'page' | 'phone';
 }
 
@@ -139,6 +141,7 @@ export function BoxStage({
   notice,
   children,
   footerAction,
+  after,
   frame = 'page',
 }: BoxStageProps) {
   const { style, brand, effects } = appearance;
@@ -358,6 +361,7 @@ export function BoxStage({
             {result.note}
           </p>
         ) : null}
+        {after === undefined ? null : <div className="mt-3">{after}</div>}
         <GameFooter
           stage={stage}
           freeToday={canPlay && phase === 'pick' ? copy.freeToday : null}
