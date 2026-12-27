@@ -3,6 +3,7 @@ export * from './auth.js';
 export * from './authz.js';
 export * from './campaigns.js';
 export * from './common.js';
+export * from './feedback.js';
 export * from './health.js';
 export * from './locations.js';
 export * from './members.js';

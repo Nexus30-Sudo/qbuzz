@@ -24,6 +24,8 @@ export const Location = z
     name: z.string(),
     timezone: z.string(),
     address: Address,
+    /** The branch's public review page, e.g. its Google review link; null when not set. */
+    reviewUrl: z.string().nullable(),
     status: LocationStatus,
     version: z.int(),
     createdAt: Timestamp,
@@ -39,6 +41,13 @@ const LocationCode = z
   .max(32)
   .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, 'Use letters, digits, hyphens and underscores')
   .transform((value) => value.toUpperCase());
+
+/** A full https:// address; customers open it to leave a public review. */
+const ReviewUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .pipe(z.url({ protocol: /^https$/, error: 'Use the full https:// address of the review page' }));
 
 /** Every address field is optional; on update only the fields sent are changed (null clears). */
 const AddressInput = z.object({
@@ -56,6 +65,7 @@ export const CreateLocationRequest = z
     name: z.string().trim().min(2).max(120),
     timezone: TimeZone,
     address: AddressInput.optional(),
+    reviewUrl: ReviewUrl.nullable().optional(),
   })
   .meta({ id: 'CreateLocationRequest' });
 export type CreateLocationRequest = z.infer<typeof CreateLocationRequest>;
@@ -65,6 +75,8 @@ export const UpdateLocationRequest = z
     name: z.string().trim().min(2).max(120).optional(),
     timezone: TimeZone.optional(),
     address: AddressInput.optional(),
+    /** null removes the link. */
+    reviewUrl: ReviewUrl.nullable().optional(),
     status: LocationStatus.optional(),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), {
