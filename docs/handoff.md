@@ -88,7 +88,7 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 
 ## Known limitations (honest list)
 
-- No MFA yet (QB-119) — do not onboard real businesses before it ships.
+- Sign-in is password only (no authenticator codes): the owner's choice for now (D-040, R-15). MFA is QB-119 when wanted.
 - Rate limiting is per process (TD-03); web CSP allows inline scripts (TD-02).
 - Invitation links are copied manually (no e-mail provider yet).
 - Docker images not written; containers not started in the build sandbox (Docker daemon unavailable).
@@ -119,4 +119,4 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
 4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
-5. Then QB-111 (budget ledger, reservations), MFA (QB-119), Playwright in CI (QB-123) and the schedule UI.
+5. Then QB-111 (budget ledger, reservations), Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).

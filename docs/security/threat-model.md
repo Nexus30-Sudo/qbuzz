@@ -44,7 +44,7 @@ role without BYPASSRLS); worker ↔ providers (signed requests, Phase 1+).
 
 | Threat | Example | Controls in place | Status / remaining |
 | --- | --- | --- | --- |
-| **S**poofing — credential stuffing | Bots try leaked passwords | argon2id; generic errors; equal-time unknown-user path; per-account lockout with back-off; per-IP login limit (10/min) | ✅ tested. Remaining: MFA for privileged roles (QB-119), breached-password check (QB-128), distributed rate limits (QB-121) |
+| **S**poofing — credential stuffing | Bots try leaked passwords | argon2id; generic errors; equal-time unknown-user path; per-account lockout with back-off; per-IP login limit (10/min) | ✅ tested. Remaining: breached-password check (QB-128), distributed rate limits (QB-121). MFA (QB-119) deferred by the owner: risk accepted (D-040, R-15) |
 | Spoofing — session theft | Stolen cookie reused | HttpOnly, SameSite=Lax, Secure + `__Host-` (prod), 256-bit token hashed at rest, idle/absolute expiry, revocation, client binding | ✅ tested. Remaining: session list + "sign out everywhere" (Phase 1) |
 | Spoofing — invitation token misuse | Forwarded link used by someone else | 256-bit single-use token, hashed, 7-day expiry, revocable, masked preview, existing accounts must sign in | ✅ tested. Remaining: e-mail delivery + e-mail verification (QB-120, QB-127) |
 | **T**ampering — cross-tenant writes | Change another tenant's location by id | Membership check per request; RLS WITH CHECK; explicit tenant filters; composite FKs | ✅ tested at API and DB layers |
