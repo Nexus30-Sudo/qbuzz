@@ -38,6 +38,13 @@ stock never oversold), and one `/complete` call finishes every game (D-037, D-03
 approved the seven screens and they are built (D-039): scratching the card or Reveal it all, picking and opening a box,
 the game picker and each game's settings, in all seven styles (`@qbuzz/ui/games`).
 
+Sprint 3, part 2 is stacked on PR #5 (PR #6, branch `feat/QB-115-feedback-inbox`): private feedback after a game
+(stars, an optional 0 to 10 "would you recommend us" and an optional comment; once per visit, from the phone that
+played, no customer details, never editable), a public review link per branch that every customer sees alike, and a
+feedback inbox with a summary for the dashboard (D-041). The server side is built and tested. The five screens are
+mocked up on the design canvas and wait for the owner's approval before they are built (D-021). Sign-in stays
+password only for now (D-040).
+
 ## Where things are
 
 - Rules for agents: `AGENTS.md`. Baseline spec: `docs/product/master-development-plan.md`.
@@ -108,15 +115,21 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
   open campaigns at the billing counter; the code options will limit by phone number or e-mail.
 - No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
 - The agency portal is a shell (Phase 4).
+- Feedback comments are free text, so a customer could type personal details; how long feedback is kept, and deleting
+  it on request, come with the privacy work before real customers (DEP-06). Feedback from demo campaigns is not marked
+  as practice in the inbox.
 - Wheel sound and vibration were checked in code and headless Chrome, not yet on real phones.
 
 ## Next tasks (in order)
 
-1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption) and
-   PR #5 (Scratch & Win and Mystery Box, server); fix anything the reviews find.
-2. Merge PR #1, then #2, #3, #4 and #5 in order (GitHub retargets each to the branch below once that one is merged and
-   deleted).
-3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
+1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption),
+   PR #5 (Scratch & Win and Mystery Box) and PR #6 (private feedback, server); fix anything the reviews find.
+2. Owner approves the feedback mockups (canvas rows "Private feedback after the game" and "Feedback inbox and review
+   link"); then build them on PR #6: the card under the result and on "Your vouchers", the review link, the dashboard
+   Feedback section and the branch edit form with the review link.
+3. Merge PR #1, then #2, #3, #4, #5 and #6 in order (GitHub retargets each to the branch below once that one is merged
+   and deleted).
+4. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
-4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
-5. Then QB-111 (budget ledger, reservations), Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).
+5. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
+6. Then QB-111 (budget ledger, reservations), Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).
