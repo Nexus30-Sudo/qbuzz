@@ -26,7 +26,7 @@ import { tenants } from './platform.js';
 import { locations } from './tenancy.js';
 
 export const CAMPAIGN_STATUSES = ['draft', 'published', 'paused', 'ended'] as const;
-export const GAME_TYPES = ['spin-win'] as const;
+export const GAME_TYPES = ['spin-win', 'scratch-win', 'mystery-box'] as const;
 export const QR_CODE_STATUSES = ['active', 'disabled'] as const;
 export const GAME_SESSION_STATUSES = ['started', 'completed'] as const;
 
@@ -219,10 +219,16 @@ export const gameOutcomes = pgTable(
       .references(() => tenants.id, { onDelete: 'restrict' }),
     sessionId: uuid('session_id').notNull(),
     campaignId: uuid('campaign_id').notNull(),
+    /**
+     * The result the server picked: a wheel slice, a scratch card's result or what is in the box
+     * (named slice_* since Sprint 1, when Spin & Win was the only game), and its list position.
+     */
     sliceId: text('slice_id').notNull(),
     sliceIndex: integer('slice_index').notNull(),
-    /** Slice drawn before the stock check; differs from slice_id when the fallback applied. */
+    /** Result drawn before the stock check; differs from slice_id when the fallback applied. */
     drawnSliceId: text('drawn_slice_id').notNull(),
+    /** Mystery Box: the box the customer opened (0-based). It never changes the outcome. */
+    choice: integer('choice'),
     fallbackApplied: boolean('fallback_applied').notNull(),
     prizeId: uuid('prize_id'),
     /** Prize name at the time of the outcome (null = no prize). */
@@ -250,6 +256,7 @@ export const gameOutcomes = pgTable(
     }).onDelete('restrict'),
     index('game_outcomes_campaign_idx').on(t.tenantId, t.campaignId),
     check('game_outcomes_prize_check', sql.raw(`(prize_id is null) = (prize_name is null)`)),
+    check('game_outcomes_choice_check', sql.raw(`choice is null or (choice >= 0 and choice < 8)`)),
     check('game_outcomes_demo_only_check', sql.raw(`demo`)),
   ],
 );
