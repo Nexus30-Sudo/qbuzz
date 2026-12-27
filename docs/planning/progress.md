@@ -2,6 +2,21 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-28 — Private feedback screens built (owner approved the mockups)
+
+**Summary:** The owner approved the five mockups ("Build", D-042). After any game, customers now see "How was your
+visit?" under the result (and under the voucher after a win, and on Your vouchers): stars first, then an optional
+0 to 10 and an optional comment, then a thank-you. If the branch has a review link, every customer gets the same
+"Write a review" invitation. The dashboard has a Feedback section with the average stars, the recommend score and
+every comment, with filters; owners and admins can set each branch's review link under Locations. Screenshots in
+`docs/design/feedback/`.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks (ui 116 tests, 10 new; dashboard 22, 8 new) |
+| Integration tests (real PostgreSQL) | 153 pass: api 128, db 20, worker 5 |
+| Browser journey `feedback.mjs` (production builds) | all steps pass, no console errors except the expected 401 session check and the 422 for the deliberately wrong link |
+
 ## 2026-12-27 — Private feedback: server side (QB-115)
 
 **Summary:** The owner chose password-only sign-in for now (D-040, R-15 accepted), so the next item in the plan is
