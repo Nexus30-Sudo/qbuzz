@@ -43,6 +43,7 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
     { href: base, label: 'Overview', current: pathname === base },
     ...section('campaigns', 'Campaigns', can('campaign.read')),
     ...section('rewards', 'Rewards', can('reward.read') || can('redemption.void.approve')),
+    ...section('feedback', 'Feedback', can('feedback.read')),
     ...section('locations', 'Locations'),
     ...section('team', 'Team', can('member.read')),
   ];
