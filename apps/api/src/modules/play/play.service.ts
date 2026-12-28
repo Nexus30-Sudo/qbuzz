@@ -14,6 +14,7 @@ import { cryptoRandom } from '@qbuzz/game-sdk';
 import {
   applyContext,
   campaignPrizes,
+  prizeBudgetEntries,
   campaigns,
   feedbackEntries,
   gameOutcomes,
@@ -135,6 +136,8 @@ export function availabilityOf(
 interface Resolved {
   tenantId: string;
   tenantName: string;
+  /** The business's currency: prize costs and budgets are in its minor units. */
+  currency: string;
   qrCode: typeof qrCodes.$inferSelect;
   campaign: CampaignRow;
   location: typeof locations.$inferSelect;
@@ -305,10 +308,20 @@ export class PlayService {
       .orderBy(asc(campaignPrizes.id))
       .for('update');
     const stock = new Map(prizes.map((prize) => [prize.id, prize]));
+    // Every play of this campaign waits on the prize rows locked above, so the spend read here is
+    // final until this transaction ends: two plays can never both take the budget's last rupees.
+    const budgetMinor = campaign.prizeBudgetMinor;
+    const spentMinor = budgetMinor === null ? 0 : await this.budgetSpent(tx, tenantId, campaign.id);
+    const payable = (prizeId: string) => {
+      const candidate = stock.get(prizeId);
+      if (candidate === undefined || candidate.stockRemaining <= 0) return false;
+      return budgetMinor === null || spentMinor + (candidate.unitCostMinor ?? 0) <= budgetMinor;
+    };
 
     const assigned = definition.assignOutcome(config, {
       random: cryptoRandom,
-      hasStock: (prizeId) => (stock.get(prizeId)?.stockRemaining ?? 0) > 0,
+      // A prize the budget cannot pay for is treated like one out of stock: the declared fallback.
+      hasStock: payable,
     });
     const display = AssignedDisplay.parse(assigned.display);
     const prize = assigned.prizeId === null ? undefined : stock.get(assigned.prizeId);
@@ -363,6 +376,18 @@ export class PlayService {
             playDate: session.playDate,
             demo: outcome.demo,
           });
+    if (voucher !== undefined && prize !== undefined && prize.unitCostMinor !== null) {
+      // The ledger: the budget's spend is the sum of these, one per voucher (unique).
+      await tx.insert(prizeBudgetEntries).values({
+        id: newId(),
+        tenantId,
+        campaignId: campaign.id,
+        prizeId: prize.id,
+        issuedRewardId: voucher.id,
+        amountMinor: prize.unitCostMinor,
+        currency: resolved.currency,
+      });
+    }
     await tx
       .update(gameSessions)
       .set({ status: 'completed', completedAt: now })
@@ -482,10 +507,27 @@ export class PlayService {
     return {
       tenantId: match.tenant_id,
       tenantName: row.tenant.name,
+      currency: row.tenant.currency,
       qrCode: row.qrCode,
       campaign: row.campaign,
       location: row.location,
     };
+  }
+
+  /** What a campaign's vouchers have cost so far: the sum of its budget ledger. */
+  private async budgetSpent(tx: Transaction, tenantId: string, campaignId: string) {
+    const [row] = await tx
+      .select({
+        spent: sql<number>`coalesce(sum(${prizeBudgetEntries.amountMinor}), 0)::int`,
+      })
+      .from(prizeBudgetEntries)
+      .where(
+        and(
+          eq(prizeBudgetEntries.tenantId, tenantId),
+          eq(prizeBudgetEntries.campaignId, campaignId),
+        ),
+      );
+    return row?.spent ?? 0;
   }
 
   private async findOutcome(tx: Transaction, tenantId: string, sessionId: string) {

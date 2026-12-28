@@ -12,7 +12,7 @@ import {
 import { problem } from '../../common/problem.js';
 
 type PrizeRow = typeof campaignPrizes.$inferInsert;
-type Prize = { name: string; stock: number } | null;
+type Prize = { name: string; stock: number; unitCostMinor?: number | null | undefined } | null;
 
 /** A game's settings as the dashboard sends them (prizes written inline), after schema validation. */
 export type GameSetup =
@@ -69,24 +69,58 @@ function extractPrizes<T extends { prize: Prize }>(
       name: prize.name,
       stockTotal: prize.stock,
       stockRemaining: prize.stock,
+      unitCostMinor: prize.unitCostMinor ?? null,
     });
     return { ...item, prizeId: id };
   });
 }
 
 /**
+ * With a prize budget, every prize needs its cost, and none may cost more than the whole budget
+ * (it could never be won). `pathOf` names the prize's cost field in the request.
+ */
+export function budgetIssues(
+  budgetMinor: number | null,
+  prizes: readonly { unitCostMinor?: number | null | undefined }[],
+  pathOf: (index: number) => string,
+): ConfigIssue[] {
+  if (budgetMinor === null) return [];
+  const issues: ConfigIssue[] = [];
+  prizes.forEach((prize, index) => {
+    const cost = prize.unitCostMinor ?? null;
+    if (cost === null) {
+      issues.push({
+        path: pathOf(index),
+        message: 'Add what this prize costs you, so the budget can be counted',
+        code: 'prize_cost_required',
+      });
+    } else if (cost > budgetMinor) {
+      issues.push({
+        path: pathOf(index),
+        message: 'This prize costs more than the whole budget, so nobody could win it',
+        code: 'prize_cost_over_budget',
+      });
+    }
+  });
+  return issues;
+}
+
+/**
  * Turns the dashboard's settings into the stored game config plus demo prize rows, and validates
  * them with the game definition (odds total 100%, no-prize fallback, a winnable prize, unique ids)
- * and one platform rule: a prize that can be won needs stock.
+ * and two platform rules: a prize that can be won needs stock, and with a prize budget every prize
+ * needs a cost that fits in it.
  */
 export function buildGame(
   game: GameSetup,
   owner: { tenantId: string; campaignId: string },
+  budgetMinor: number | null = null,
 ): { config: unknown; schemaVersion: number; prizes: PrizeRow[]; size: number } {
   const prizes: PrizeRow[] = [];
   let input: unknown;
   let stocked: boolean;
   let size: number;
+  let costs: ConfigIssue[];
   if (game.gameType === 'spin-win') {
     const { setup } = game;
     input = {
@@ -98,6 +132,11 @@ export function buildGame(
       (slice) => slice.prize !== null && slice.prize.stock > 0 && slice.weightBasisPoints > 0,
     );
     size = setup.slices.length;
+    costs = budgetIssues(
+      budgetMinor,
+      setup.slices.flatMap((slice) => (slice.prize === null ? [] : [slice.prize])),
+      (index) => `slices.${String(prizedIndex(setup.slices, index))}.prize.unitCostMinor`,
+    );
   } else {
     const { setup } = game;
     const results = extractPrizes(setup.results, owner, prizes);
@@ -113,6 +152,11 @@ export function buildGame(
       (result) => result.prize !== null && result.prize.stock > 0 && result.weightBasisPoints > 0,
     );
     size = setup.results.length;
+    costs = budgetIssues(
+      budgetMinor,
+      setup.results.flatMap((result) => (result.prize === null ? [] : [result.prize])),
+      (index) => `results.${String(prizedIndex(setup.results, index))}.prize.unitCostMinor`,
+    );
   }
 
   const definition = definitionOf(game.gameType);
@@ -125,6 +169,7 @@ export function buildGame(
       code: 'no_prize_stock',
     });
   }
+  issues.push(...costs);
   if (!checked.ok || issues.length > 0) {
     const field = `body.${SETUP_FIELD[game.gameType]}`;
     throw problem.validation(
@@ -137,6 +182,16 @@ export function buildGame(
     );
   }
   return { config: checked.config, schemaVersion: definition.schemaVersion, prizes, size };
+}
+
+/** The position among all items of the n-th item that has a prize. */
+function prizedIndex(items: readonly { prize: Prize }[], n: number): number {
+  let seen = -1;
+  for (const [index, item] of items.entries()) {
+    if (item.prize !== null) seen += 1;
+    if (seen === n) return index;
+  }
+  return n;
 }
 
 /** Stored configs were validated on write; parsing again keeps the types honest. */
