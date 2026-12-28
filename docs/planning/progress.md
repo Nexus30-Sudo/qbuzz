@@ -2,6 +2,21 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2026-12-28 — Prize budget: server side (QB-111)
+
+**Summary:** Next in the plan: the rest of the reward engine. A campaign can now have a prize budget, and each prize
+its cost to the business. When a play draws a prize that the rest of the budget cannot pay for, the customer gets the
+"no prize" result, exactly as when stock runs out, and plays at the same moment cannot go over the budget. Every
+voucher with a cost gets one entry in an append-only budget ledger, so the spend always matches the vouchers. The
+plan's acceptance test passes: 100 phones playing at once for the last prize give exactly one voucher. Reservations
+that expire wait for the claim step (D-043). Screens next, as mockups for the owner first.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks |
+| Integration tests (real PostgreSQL) | 161 pass: api 136 (8 new), db 20, worker 5 |
+| OpenAPI | regenerated: budget on campaigns, cost on prizes |
+
 ## 2026-12-28 — Private feedback screens built (owner approved the mockups)
 
 **Summary:** The owner approved the five mockups ("Build", D-042). After any game, customers now see "How was your

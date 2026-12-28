@@ -45,6 +45,13 @@ feedback inbox with a summary for the dashboard (D-041). The owner approved the 
 game's result, under the voucher and on Your vouchers, the dashboard Feedback section, and the review link on the
 branch edit form. Sign-in stays password only for now (D-040).
 
+Sprint 3, part 3 is stacked on PR #6 (PR #7, branch `feat/QB-111-prize-budget`): the prize budget (D-043). A campaign
+may have a budget and each prize its cost to the business; a prize the rest of the budget cannot pay for gives the
+"no prize" result, as when stock runs out, with no overspend under parallel plays; every voucher with a cost has one
+append-only ledger entry. The plan's acceptance test now passes: 100 parallel plays on the last unit give exactly one
+voucher. Reservations that expire wait for the claim step (QB-129/QB-130). The server side is built and tested; the
+four budget screens are mocked up on the canvas and wait for the owner's approval.
+
 ## Where things are
 
 - Rules for agents: `AGENTS.md`. Baseline spec: `docs/product/master-development-plan.md`.
@@ -123,10 +130,13 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 ## Next tasks (in order)
 
 1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption),
-   PR #5 (Scratch & Win and Mystery Box) and PR #6 (private feedback); fix anything the reviews find.
-2. Merge PR #1, then #2, #3, #4, #5 and #6 in order (GitHub retargets each to the branch below once that one is merged
-   and deleted).
-3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
+   PR #5 (Scratch & Win and Mystery Box), PR #6 (private feedback) and PR #7 (prize budget); fix anything the reviews
+   find.
+2. Owner approves the prize budget mockups (canvas row "Prize budget · dashboard"); then build them on PR #7: the
+   cost per prize and the budget card when setting up a game, the budget on the campaign page.
+3. Merge PR #1, then #2 to #7 in order (GitHub retargets each to the branch below once that one is merged and
+   deleted).
+4. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
-4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
-5. Then QB-111 (budget ledger, reservations), Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).
+5. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
+6. Then Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).
