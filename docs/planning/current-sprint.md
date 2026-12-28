@@ -187,3 +187,24 @@ link before and after, opened safely in a new tab; no link when the branch has n
 problems; readable card colours) and 8 dashboard tests (filters, recommend shares that add up to 100, score and
 average labels). A browser journey on production builds covers the owner setting the review link, four phones in three
 styles (one offline at first), the inbox and its filters, and who sees the Feedback menu (`docs/design/feedback/`).
+
+## Sprint 3, part 3 — prize budget (28 Dec 2026)
+
+Next in the plan after private feedback: the rest of the reward engine (QB-111, M07). Branch
+`feat/QB-111-prize-budget`, stacked on PR #6. Server first; the screens are mocked up for the owner before they are
+built (D-021).
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Prize budget and cost per prize | done (server) | Optional budget per campaign; each prize's cost to the business; with a budget every prize needs a cost that fits (D-043) |
+| Budget at play time | done (server) | A prize the rest of the budget cannot pay for gives the "no prize" result, as when stock runs out; no overspend under parallel plays |
+| Budget ledger | done (server) | One append-only entry per voucher with a cost; the spend always matches the vouchers |
+| 100 parallel plays on the last unit | done | Exactly one voucher (the plan's acceptance test) |
+| Reservations that expire | later | Need the claim step (customers verifying to claim), which is set aside (D-036); in scope with QB-129/QB-130 |
+| Budget screens | mockups | Wait for the owner's approval |
+
+**Tests added:** 8 API integration tests (a budget needs every prize's cost, and none above the budget; a budget added
+later is checked against the prizes set, and can be removed; no prize once the next would go over the budget, with the
+ledger matching the vouchers; 30 parallel plays with a budget for 3 give exactly 3; costs recorded without a budget,
+which then limits nothing; a cancelled voucher keeps its cost spent; the ledger cannot be changed or deleted; 100
+parallel plays on the last unit give exactly one voucher).
