@@ -11,6 +11,15 @@ export type GameType = z.infer<typeof GameType>;
 /** Odds are integer basis points: 10,000 = 100%. */
 export const TOTAL_BASIS_POINTS = 10_000;
 
+/**
+ * Money is in minor units of the business's currency (paise for INR), as whole numbers. A prize's
+ * cost to the business is at most 1,00,000 rupees; a campaign's prize budget is 1 rupee to
+ * 1 crore rupees (QB-111).
+ */
+export const PRIZE_COST_MAX_MINOR = 10_000_000;
+export const PRIZE_BUDGET_MIN_MINOR = 100;
+export const PRIZE_BUDGET_MAX_MINOR = 1_000_000_000;
+
 const SliceId = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{0,31}$/, 'Use lower-case letters, digits and hyphens');
@@ -30,6 +39,8 @@ export const PrizeInput = z
     name: z.string().trim().min(1).max(80),
     /** Simulated stock for demo campaigns. */
     stock: z.int().min(0).max(1_000_000),
+    /** What one of these prizes costs the business, in minor units. Needed when there is a budget. */
+    unitCostMinor: z.int().min(0).max(PRIZE_COST_MAX_MINOR).nullable().optional(),
   })
   .meta({ id: 'PrizeInput' });
 export type PrizeInput = z.infer<typeof PrizeInput>;
@@ -175,8 +186,25 @@ export const CampaignPrize = z
     name: z.string(),
     stockTotal: z.int(),
     stockRemaining: z.int(),
+    /** What one costs the business, in minor units; null when not given. */
+    unitCostMinor: z.int().nullable(),
   })
   .meta({ id: 'CampaignPrize' });
+
+/**
+ * A campaign's prize budget and what its prizes have used so far. Once the next prize would go over
+ * it, customers get the "no prize" result instead, as when stock runs out (QB-111).
+ */
+export const CampaignBudget = z
+  .object({
+    currency: z.string(),
+    totalMinor: z.int(),
+    /** The cost of every voucher issued, cancelled ones included (they do not give stock back). */
+    spentMinor: z.int(),
+    remainingMinor: z.int(),
+  })
+  .meta({ id: 'CampaignBudget' });
+export type CampaignBudget = z.infer<typeof CampaignBudget>;
 export type CampaignPrize = z.infer<typeof CampaignPrize>;
 
 export const SpinWinSlice = z
@@ -216,6 +244,8 @@ const CampaignFields = {
   publishedAt: Timestamp.nullable(),
   endedAt: Timestamp.nullable(),
   prizes: z.array(CampaignPrize),
+  /** Null: no budget, prizes are limited by their stock only. */
+  budget: CampaignBudget.nullable(),
   appearance: CampaignAppearance,
   stats: z.object({ plays: z.int(), wins: z.int() }),
   version: z.int(),
@@ -244,9 +274,13 @@ const Window = {
   endsAt: Timestamp.nullable().optional(),
 };
 
+/** The most the prizes may cost in all, in minor units; null or left out: no budget. */
+const PrizeBudget = z.int().min(PRIZE_BUDGET_MIN_MINOR).max(PRIZE_BUDGET_MAX_MINOR).nullable();
+
 const CreateFields = {
   name: z.string().trim().min(2).max(120),
   locationId: Uuid,
+  prizeBudgetMinor: PrizeBudget.optional(),
   /** Defaults to QBUZZ Classic with every effect on. */
   appearance: CampaignAppearanceInput.optional(),
   ...Window,
@@ -276,6 +310,8 @@ export const UpdateCampaignRequest = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
     locationId: Uuid.optional(),
+    /** null removes the budget. */
+    prizeBudgetMinor: PrizeBudget.optional(),
     spinWin: SpinWinSetup.optional(),
     scratchWin: ScratchWinSetup.optional(),
     mysteryBox: MysteryBoxSetup.optional(),

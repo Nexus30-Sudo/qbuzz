@@ -14,6 +14,7 @@ export const APPEND_ONLY_TABLES = [
   'platform_audit_events',
   'game_outcomes',
   'feedback_entries',
+  'prize_budget_entries',
 ] as const;
 
 /**
