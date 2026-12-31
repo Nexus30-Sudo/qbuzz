@@ -4,6 +4,14 @@ import { Timestamp, Uuid } from './common.js';
 export const CampaignStatus = z.enum(['draft', 'published', 'paused', 'ended']);
 export type CampaignStatus = z.infer<typeof CampaignStatus>;
 
+/**
+ * Where a campaign stands now, by the server's clock at the request (plan: start and end are
+ * enforced at request time). A published campaign is scheduled before its start and ended once its
+ * end has passed, with no background job needed; a draft stays a draft whatever its dates.
+ */
+export const CampaignPhase = z.enum(['draft', 'scheduled', 'live', 'paused', 'ended']);
+export type CampaignPhase = z.infer<typeof CampaignPhase>;
+
 /** The pilot's three chance games (plan R1): G01, G02 and G04. */
 export const GameType = z.enum(['spin-win', 'scratch-win', 'mystery-box']);
 export type GameType = z.infer<typeof GameType>;
@@ -237,6 +245,7 @@ const CampaignFields = {
   locationId: Uuid,
   name: z.string(),
   status: CampaignStatus,
+  phase: CampaignPhase,
   /** Demo campaigns use simulated stock and never issue real rewards. */
   demoMode: z.boolean(),
   startsAt: Timestamp.nullable(),

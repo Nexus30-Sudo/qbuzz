@@ -8,7 +8,7 @@ import { isUniqueViolation } from '../../common/pg-errors.js';
 import { problem } from '../../common/problem.js';
 import { RequestContext } from '../../common/request-context.js';
 import { AuditService } from '../../core/audit.service.js';
-import { CampaignsService } from './campaigns.service.js';
+import { assertNotEnded, CampaignsService } from './campaigns.service.js';
 
 type QrCodeBody = z.input<typeof QrCode>;
 
@@ -56,12 +56,7 @@ export class QrCodesService {
     const tx = RequestContext.tx();
     const principal = RequestContext.tenant();
     const campaign = await this.campaigns.findVisible(tx, principal, campaignId);
-    if (campaign.status === 'ended') {
-      throw problem.conflict(
-        'campaign_ended',
-        'This campaign has ended, so it cannot get new QR codes.',
-      );
-    }
+    assertNotEnded(campaign, new Date(), 'This campaign has ended, so it cannot get new QR codes.');
 
     const id = newId();
     let row: typeof qrCodes.$inferSelect | undefined;
