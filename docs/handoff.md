@@ -1,6 +1,6 @@
 # Hand-off notes
 
-Last updated: 1 Jan 2027 (Sprint 3). Read with [AGENTS.md](../AGENTS.md).
+Last updated: 1 Jan 2027 (Sprint 3, part 4). Read with [AGENTS.md](../AGENTS.md).
 
 ## State in one paragraph
 
@@ -52,6 +52,13 @@ append-only ledger entry. The plan's acceptance test now passes: 100 parallel pl
 voucher. Reservations that expire wait for the claim step (QB-129/QB-130). The owner approved the four budget screens
 and they are built (D-044): each prize's cost and the Prize budget card with its estimate when setting up any game, the
 messages for a missing or too-high cost, and the budget on the campaign page while it runs and once used up.
+
+Sprint 3, part 4 is stacked on PR #7 (PR #8, branch `feat/QB-104-campaign-schedule`): campaign dates (D-045). Every
+campaign says where it stands (draft, scheduled, live, paused or ended), worked out from its start and end with the
+server's clock at each request, so it opens and closes on time with no background job; customers cannot play outside
+the dates; an end that has passed is refused when saved, and after the end the campaign can no longer be paused,
+resumed, restyled or given QR codes. The server side is built and tested; the date screens are mocked up on the canvas
+and wait for the owner's approval, with one question: may a running campaign's dates move?
 
 ## Where things are
 
@@ -121,7 +128,8 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
   (Android uses the browser's own QR reader where it has one).
 - The daily play limit is per device cookie, so clearing cookies gets another spin (R-14). The owner accepted this for
   open campaigns at the billing counter; the code options will limit by phone number or e-mail.
-- No schedule UI yet (API accepts start/end instants); no campaign versions/rollback; QR codes cannot be re-pointed.
+- No date screens yet: the API takes start and end, and enforces them (D-045); the screens wait for approval. No campaign
+  versions/rollback or archive yet; QR codes cannot be re-pointed.
 - The agency portal is a shell (Phase 4).
 - Feedback comments are free text, so a customer could type personal details; how long feedback is kept, and deleting
   it on request, come with the privacy work before real customers (DEP-06). Feedback from demo campaigns is not marked
@@ -134,11 +142,14 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
 ## Next tasks (in order)
 
 1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption),
-   PR #5 (Scratch & Win and Mystery Box), PR #6 (private feedback) and PR #7 (prize budget); fix anything the reviews
-   find.
-2. Merge PR #1, then #2 to #7 in order (GitHub retargets each to the branch below once that one is merged and
+   PR #5 (Scratch & Win and Mystery Box), PR #6 (private feedback), PR #7 (prize budget) and PR #8 (campaign dates);
+   fix anything the reviews find.
+2. Owner approves the date mockups (canvas rows "Campaign dates · dashboard" and "Campaign dates · on the customer's
+   phone") and says whether a running campaign's dates may move; then build them on PR #8.
+3. Merge PR #1, then #2 to #8 in order (GitHub retargets each to the branch below once that one is merged and
    deleted).
-3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
+4. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
-4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
-5. Then Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).
+5. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
+6. Then Playwright in CI (QB-123), and archive, versions and rollback for campaigns (the rest of QB-104). MFA (QB-119)
+   only when the owner asks (D-040).

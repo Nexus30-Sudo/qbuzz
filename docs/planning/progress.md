@@ -2,6 +2,21 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2027-01-01 — Campaign dates: server side (QB-104)
+
+**Summary:** Next in the plan: the rest of the campaign schedule. Every campaign now says where it stands (draft,
+scheduled, live, paused or ended), worked out from its dates with the server's own clock at each request, so a
+published campaign opens at its start and closes at its end on time, with no background job. Customers cannot play
+before the start or after the end. An end that has already passed is refused when saved, and once a campaign's end has
+passed it can no longer be paused, resumed, restyled or given new QR codes (D-045). Screens next, as mockups for the
+owner first.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks |
+| Integration tests (real PostgreSQL) | 166 pass: api 141 (5 new), db 20, worker 5 |
+| OpenAPI | regenerated: `phase` on campaigns |
+
 ## 2027-01-01 — Prize budget screens built (owner approved the mockups)
 
 **Summary:** The owner approved the four mockups ("Yes", D-044). When setting up any game, each prize now has a
