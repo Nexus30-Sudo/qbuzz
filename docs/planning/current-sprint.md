@@ -212,3 +212,24 @@ parallel plays on the last unit give exactly one voucher). For the screens: 7 da
 typed cost sent in paise for every game). A browser journey on production builds covers the owner setting costs and a
 budget, the mistakes the form catches, a sure-win campaign played until its budget is used up, the wheel and the
 boxes, a phone-sized screen, and axe checks on every budget screen (`docs/design/budget/`).
+
+## Sprint 3, part 4 — campaign dates (1 Jan 2027)
+
+Next in the plan after the prize budget: the rest of the campaign lifecycle and schedule (QB-104, M04). Branch
+`feat/QB-104-campaign-schedule`, stacked on PR #7. Server first; the screens are mocked up for the owner before they
+are built (D-021).
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Where a campaign stands now (`phase`) | done (server) | Draft, scheduled, live, paused or ended, worked out from its status and dates with the server's clock at each request (D-045) |
+| Start and end enforced on time | done (server) | No background job needed: a published campaign opens at its start and closes at its end; customers cannot play before or after |
+| An end already passed | done (server) | Refused when saved, as before when publishing; after the end, pause, resume, restyling and new QR codes are refused |
+| Date screens | mockups | Setting the dates in the branch's time, the mistakes caught, the campaign page and list, and what customers see before, during and after; wait for the owner's approval |
+| Moving the dates of a running campaign | question | Asked of the owner with the mockups |
+| Archive, versions and rollback | later | Still part of QB-104; not in this part |
+
+**Tests added:** 5 API integration tests (scheduled, then live, then ended by the server's clock with the stored status
+untouched, and plays refused before the start and after the end; pausing, resuming, restyling and new QR codes refused
+after the end, while ending by hand still works; a paused campaign stays paused through its start; a start already
+passed, or none, opens on publishing; an end that has passed or comes before the start is refused when saving and
+when publishing, and a new end fixes it).

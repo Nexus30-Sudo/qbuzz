@@ -9374,6 +9374,16 @@
               "ended"
             ]
           },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "live",
+              "paused",
+              "ended"
+            ]
+          },
           "demoMode": {
             "type": "boolean"
           },
@@ -9493,6 +9503,7 @@
           "locationId",
           "name",
           "status",
+          "phase",
           "demoMode",
           "startsAt",
           "endsAt",
@@ -10835,6 +10846,16 @@
               "ended"
             ]
           },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "live",
+              "paused",
+              "ended"
+            ]
+          },
           "demoMode": {
             "type": "boolean"
           },
@@ -10954,6 +10975,7 @@
           "locationId",
           "name",
           "status",
+          "phase",
           "demoMode",
           "startsAt",
           "endsAt",
@@ -11170,6 +11192,16 @@
               "ended"
             ]
           },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "live",
+              "paused",
+              "ended"
+            ]
+          },
           "demoMode": {
             "type": "boolean"
           },
@@ -11289,6 +11321,7 @@
           "locationId",
           "name",
           "status",
+          "phase",
           "demoMode",
           "startsAt",
           "endsAt",

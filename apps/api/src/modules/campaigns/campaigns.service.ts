@@ -6,6 +6,7 @@ import {
   encodeCursor,
   type Campaign,
   type CampaignAction,
+  type CampaignPhase,
   type CampaignStatus,
   type CreateCampaignRequest,
   type GameType,
@@ -91,12 +92,48 @@ function assertScope(principal: TenantState, locationId: string, path: string): 
   }
 }
 
-function assertWindow(startsAt: Date | null, endsAt: Date | null): void {
+/**
+ * The end must come after the start, and an end that is sent must still be ahead: a campaign that
+ * would be over before anyone could play is refused when saved, not only when published.
+ */
+function assertWindow(
+  startsAt: Date | null,
+  endsAt: Date | null,
+  endSent: boolean,
+  now: Date,
+): void {
   if (startsAt !== null && endsAt !== null && endsAt <= startsAt) {
     throw problem.validation([
       { path: 'body.endsAt', message: 'The end must be after the start', code: 'window_invalid' },
     ]);
   }
+  if (endSent && endsAt !== null && endsAt <= now) {
+    throw problem.validation([
+      { path: 'body.endsAt', message: 'This end time has already passed', code: 'end_passed' },
+    ]);
+  }
+}
+
+/**
+ * Where the campaign stands at `now`. Start and end are read at every request, so a published
+ * campaign opens and closes on time with no background job (plan: "enforced by request-time
+ * server clock even if background worker delayed"). A draft stays a draft whatever its dates.
+ */
+export function phaseOf(
+  row: Pick<CampaignRow, 'status' | 'startsAt' | 'endsAt'>,
+  now: Date,
+): CampaignPhase {
+  if (row.status === 'draft') return 'draft';
+  if (row.status === 'ended') return 'ended';
+  if (row.endsAt !== null && now >= row.endsAt) return 'ended';
+  if (row.status === 'paused') return 'paused';
+  if (row.startsAt !== null && now < row.startsAt) return 'scheduled';
+  return 'live';
+}
+
+/** Refuses changes that only make sense before the end: by `End campaign` or by its end time. */
+export function assertNotEnded(row: CampaignRow, now: Date, message: string): void {
+  if (phaseOf(row, now) === 'ended') throw problem.conflict('campaign_ended', message);
 }
 
 /** The campaign's game settings, under the game's own name. */
@@ -174,6 +211,7 @@ function toCampaign(
   prizes: PrizeRow[],
   stats: { plays: number; wins: number } | undefined,
   budget: Budget,
+  now: Date,
 ): CampaignBody {
   return {
     id: row.id,
@@ -182,6 +220,7 @@ function toCampaign(
     name: row.name,
     ...gameView(row),
     status: row.status,
+    phase: phaseOf(row, now),
     demoMode: row.demoMode,
     startsAt: iso(row.startsAt),
     endsAt: iso(row.endsAt),
@@ -263,7 +302,7 @@ export class CampaignsService {
     await assertActiveLocations(tx, tenantId, [input.locationId], 'body.locationId');
     const startsAt = toDate(input.startsAt);
     const endsAt = toDate(input.endsAt);
-    assertWindow(startsAt, endsAt);
+    assertWindow(startsAt, endsAt, input.endsAt !== undefined, new Date());
 
     const id = newId();
     const budgetMinor = input.prizeBudgetMinor ?? null;
@@ -345,7 +384,7 @@ export class CampaignsService {
     }
     const startsAt = input.startsAt === undefined ? current.startsAt : toDate(input.startsAt);
     const endsAt = input.endsAt === undefined ? current.endsAt : toDate(input.endsAt);
-    assertWindow(startsAt, endsAt);
+    assertWindow(startsAt, endsAt, input.endsAt !== undefined, new Date());
     if (input.startsAt !== undefined) changes.startsAt = startsAt;
     if (input.endsAt !== undefined) changes.endsAt = endsAt;
 
@@ -445,6 +484,13 @@ export class CampaignsService {
     }
 
     const now = new Date();
+    if (action === 'pause' || action === 'resume') {
+      assertNotEnded(
+        current,
+        now,
+        'This campaign has reached its end time, so it can no longer be paused or resumed.',
+      );
+    }
     const changes: Partial<typeof campaigns.$inferInsert> = { status: rule.to };
     if (action === 'publish') {
       await assertActiveLocations(tx, tenantId, [current.locationId], 'locationId');
@@ -499,12 +545,11 @@ export class CampaignsService {
     const principal = RequestContext.tenant();
     const { tenantId } = principal;
     const current = await this.findVisible(tx, principal, campaignId);
-    if (current.status === 'ended') {
-      throw problem.conflict(
-        'campaign_ended',
-        'This campaign has ended, so its style can no longer change.',
-      );
-    }
+    assertNotEnded(
+      current,
+      new Date(),
+      'This campaign has ended, so its style can no longer change.',
+    );
     const [row] = await tx
       .update(campaigns)
       .set({ appearance, version: sql`${campaigns.version} + 1`, updatedAt: new Date() })
@@ -599,6 +644,7 @@ export class CampaignsService {
       .from(tenants)
       .where(eq(tenants.id, tenantId));
     const currency = tenant?.currency ?? 'INR';
+    const now = new Date();
     return rows.map((row) =>
       toCampaign(
         row,
@@ -608,6 +654,7 @@ export class CampaignsService {
           currency,
           spentMinor: spent.find((entry) => entry.campaignId === row.id)?.spentMinor ?? 0,
         },
+        now,
       ),
     );
   }

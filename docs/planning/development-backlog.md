@@ -54,7 +54,7 @@ started: asset uploads.
 ### EP03 Campaign and QR
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| QB-104 | Campaign lifecycle and schedule (M04) | P0 | States draft→scheduled/published→live→paused/ended→archived; start/end enforced at request time in the location time zone (DST-safe); pause blocks new sessions; emergency stop audited |
+| QB-104 | Campaign lifecycle and schedule (M04) | P0 | States draft→scheduled/published→live→paused/ended→archived; start/end enforced at request time in the location time zone (DST-safe); pause blocks new sessions; emergency stop audited. Phase (scheduled/live/ended by the server clock) and the end-time rules done on the server (D-045); date screens wait for mockup approval; archive, versions and rollback still to come |
 | QB-105 | Participation rules | P0 | Per customer/device/day limits enforced in the session transaction with unique constraints |
 | QB-106 | QR codes and resolver (M05) | P0 | Opaque high-entropy codes per location/table; `/q/{code}` resolves via a narrow definer function; destination changeable; SVG/PNG export; disabled codes show a friendly page |
 
