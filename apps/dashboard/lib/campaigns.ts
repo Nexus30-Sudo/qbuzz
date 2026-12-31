@@ -1,5 +1,6 @@
 import type { Campaign, CampaignStatus, GameType } from '@qbuzz/contracts';
 import type { Tone } from '@qbuzz/ui';
+import { parseMoney } from './money';
 
 export interface Page<T> {
   items: T[];
@@ -102,13 +103,17 @@ export function customerUrl(code: string): string {
 const PRIZE_COLORS = ['#5634e6', '#ffb020', '#36209a', '#ffd36b', '#8e72f9'];
 const NO_PRIZE_COLOR = '#e2dfec';
 
-/** One editable row of the wheel builder. Chance is a percentage with up to two decimals. */
+/**
+ * One editable row of a chance game. Chance is a percentage with up to two decimals; cost is what
+ * one prize costs the business, in rupees as typed (QB-111).
+ */
 export interface SliceDraft {
   id: string;
   label: string;
   chance: string;
   prizeName: string;
   stock: string;
+  cost: string;
 }
 
 let nextSlice = 0;
@@ -124,6 +129,7 @@ export function defaultSlices(): SliceDraft[] {
     chance,
     prizeName,
     stock,
+    cost: '',
   });
   return [
     row('Free coffee', '10', 'Free coffee', '20'),
@@ -143,6 +149,7 @@ export function defaultResults(): SliceDraft[] {
     chance,
     prizeName,
     stock,
+    cost: '',
   });
   return [
     row('Free filter coffee', '20', 'Free filter coffee', '50'),
@@ -167,6 +174,18 @@ export function sliceColors(slices: readonly SliceDraft[]): string[] {
   });
 }
 
+/** A row's demo prize for the API: its name, stock and, when typed, its cost in paise. */
+function prizeOf(row: SliceDraft) {
+  const name = row.prizeName.trim();
+  if (name === '') return null;
+  const cost = parseMoney(row.cost);
+  return {
+    name,
+    stock: Number(row.stock || 0),
+    ...(cost === null || Number.isNaN(cost) ? {} : { unitCostMinor: cost }),
+  };
+}
+
 /** The request body for the API's Spin & Win setup. */
 export function toSpinWinSetup(slices: readonly SliceDraft[], fallbackSliceId: string) {
   const colors = sliceColors(slices);
@@ -174,8 +193,7 @@ export function toSpinWinSetup(slices: readonly SliceDraft[], fallbackSliceId: s
     fallbackSliceId,
     slices: slices.map((slice, index) => {
       const label = slice.label.trim();
-      const prizeName = slice.prizeName.trim();
-      const prize = prizeName === '' ? null : { name: prizeName, stock: Number(slice.stock || 0) };
+      const prize = prizeOf(slice);
       const accessibleLabel = (
         prize === null ? `${label}: no prize this time` : `${label}: you win ${prize.name}`
       ).slice(0, 120);
@@ -208,8 +226,7 @@ export function toResultsSetup(results: readonly SliceDraft[], fallbackResultId:
     fallbackResultId,
     results: results.map((result) => {
       const label = result.label.trim();
-      const prizeName = result.prizeName.trim();
-      const prize = prizeName === '' ? null : { name: prizeName, stock: Number(result.stock || 0) };
+      const prize = prizeOf(result);
       const accessibleLabel = (
         prize === null ? `${label}: no prize this time` : `${label}: you win ${prize.name}`
       ).slice(0, 120);

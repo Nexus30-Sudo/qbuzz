@@ -2,6 +2,7 @@
 
 import { Alert, Button, SelectField, TextField, cn } from '@qbuzz/ui';
 import { fallbackOf, newSliceId, totalOf, type SliceDraft } from '../lib/campaigns';
+import { MoneyField } from './money-field';
 
 export interface ChanceEditorProps {
   rows: readonly SliceDraft[];
@@ -25,6 +26,11 @@ export interface ChanceEditorProps {
   fallbackError?: string | undefined;
   /** Two fields to a line at every width, for long row labels (approved results layout). */
   stacked?: boolean;
+  /**
+   * What each prize costs the business (QB-111): required while a prize budget is on. Errors by
+   * row index, from the API or from checking what was typed.
+   */
+  costs?: { required: boolean; errors: ReadonlyMap<number, string> };
 }
 
 /**
@@ -48,6 +54,7 @@ export function ChanceEditor({
   errorTitle,
   fallbackError,
   stacked = false,
+  costs,
 }: ChanceEditorProps) {
   const total = totalOf(rows);
   const totalOk = total === 10_000;
@@ -71,11 +78,13 @@ export function ChanceEditor({
       <ol className="flex flex-col gap-3">
         {rows.map((row, index) => {
           const hasPrize = row.prizeName.trim() !== '';
+          const costError = costs?.errors.get(index);
           return (
             <li
               key={row.id}
               className={cn(
-                'grid items-end gap-3 rounded-lg border border-line p-3',
+                'grid items-end gap-3 rounded-lg border p-3',
+                costError === undefined ? 'border-line' : 'border-danger/50',
                 stacked
                   ? 'grid-cols-[minmax(0,1fr)_7rem]'
                   : 'grid-cols-2 sm:grid-cols-[1.4fr_0.7fr_1.4fr_0.7fr_auto]',
@@ -107,6 +116,17 @@ export function ChanceEditor({
                 value={hasPrize ? row.stock : ''}
                 onChange={(event) => update(row.id, { stock: event.target.value })}
               />
+              {costs !== undefined && hasPrize ? (
+                <div className="col-span-full border-t border-dashed border-line pt-3">
+                  <MoneyField
+                    inline
+                    label={costs.required ? 'What one costs you' : 'What one costs you (optional)'}
+                    value={row.cost}
+                    error={costError}
+                    onChange={(cost) => update(row.id, { cost })}
+                  />
+                </div>
+              ) : null}
               <div
                 className={cn(
                   'col-span-2 flex items-center justify-end gap-2 pb-1',
@@ -143,7 +163,14 @@ export function ChanceEditor({
           onClick={() =>
             onChange([
               ...rows,
-              { id: newSliceId(), label: 'Try again', chance: '0', prizeName: '', stock: '' },
+              {
+                id: newSliceId(),
+                label: 'Try again',
+                chance: '0',
+                prizeName: '',
+                stock: '',
+                cost: '',
+              },
             ])
           }
         >
