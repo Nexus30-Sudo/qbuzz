@@ -16,7 +16,9 @@ import {
   campaigns,
   gameOutcomes,
   newId,
+  prizeBudgetEntries,
   qrCodes,
+  tenants,
   type Transaction,
 } from '@qbuzz/db';
 import { and, asc, count, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
@@ -27,6 +29,8 @@ import { RequestContext, type TenantState } from '../../common/request-context.j
 import { AuditService } from '../../core/audit.service.js';
 import { assertActiveLocations } from '../team/location-scope.js';
 import { buildGame, readGame, SETUP_FIELD, type GameSetup } from './game-setup.js';
+
+type Budget = { currency: string; spentMinor: number };
 
 type CampaignBody = z.input<typeof Campaign>;
 type CampaignRow = typeof campaigns.$inferSelect;
@@ -169,6 +173,7 @@ function toCampaign(
   row: CampaignRow,
   prizes: PrizeRow[],
   stats: { plays: number; wins: number } | undefined,
+  budget: Budget,
 ): CampaignBody {
   return {
     id: row.id,
@@ -187,7 +192,17 @@ function toCampaign(
       name: prize.name,
       stockTotal: prize.stockTotal,
       stockRemaining: prize.stockRemaining,
+      unitCostMinor: prize.unitCostMinor,
     })),
+    budget:
+      row.prizeBudgetMinor === null
+        ? null
+        : {
+            currency: budget.currency,
+            totalMinor: row.prizeBudgetMinor,
+            spentMinor: budget.spentMinor,
+            remainingMinor: Math.max(0, row.prizeBudgetMinor - budget.spentMinor),
+          },
     appearance: readAppearance(row.appearance),
     stats: { plays: stats?.plays ?? 0, wins: stats?.wins ?? 0 },
     version: row.version,
@@ -251,7 +266,8 @@ export class CampaignsService {
     assertWindow(startsAt, endsAt);
 
     const id = newId();
-    const built = buildGame(setupOf(input), { tenantId, campaignId: id });
+    const budgetMinor = input.prizeBudgetMinor ?? null;
+    const built = buildGame(setupOf(input), { tenantId, campaignId: id }, budgetMinor);
     const [row] = await tx
       .insert(campaigns)
       .values({
@@ -265,6 +281,7 @@ export class CampaignsService {
         appearance: normaliseAppearance(input.appearance ?? DEFAULT_APPEARANCE),
         startsAt,
         endsAt,
+        prizeBudgetMinor: budgetMinor,
       })
       .returning();
     if (row === undefined) throw new Error('Campaign insert returned no row');
@@ -275,7 +292,11 @@ export class CampaignsService {
       targetType: 'campaign',
       targetId: id,
       locationId: input.locationId,
-      metadata: { gameType: input.gameType, results: built.size },
+      metadata: {
+        gameType: input.gameType,
+        results: built.size,
+        ...(budgetMinor === null ? {} : { budgetMinor }),
+      },
     });
     await this.audit.publish({
       type: 'campaign.created',
@@ -328,13 +349,49 @@ export class CampaignsService {
     if (input.startsAt !== undefined) changes.startsAt = startsAt;
     if (input.endsAt !== undefined) changes.endsAt = endsAt;
 
+    const budgetMinor =
+      input.prizeBudgetMinor === undefined ? current.prizeBudgetMinor : input.prizeBudgetMinor;
+    if (input.prizeBudgetMinor !== undefined) changes.prizeBudgetMinor = input.prizeBudgetMinor;
+
     let prizes: (typeof campaignPrizes.$inferInsert)[] | undefined;
     const setup = changedSetupOf(current.gameType, input);
     if (setup !== undefined) {
-      const built = buildGame(setup, { tenantId, campaignId });
+      const built = buildGame(setup, { tenantId, campaignId }, budgetMinor);
       changes.config = built.config;
       changes.gameSchemaVersion = built.schemaVersion;
       prizes = built.prizes;
+    } else if (input.prizeBudgetMinor !== undefined && budgetMinor !== null) {
+      // A new budget for the prizes already set: they all need a cost that fits in it.
+      const existing = await tx
+        .select({ unitCostMinor: campaignPrizes.unitCostMinor })
+        .from(campaignPrizes)
+        .where(
+          and(eq(campaignPrizes.tenantId, tenantId), eq(campaignPrizes.campaignId, campaignId)),
+        );
+      if (existing.some((prize) => prize.unitCostMinor === null)) {
+        throw problem.validation(
+          [
+            {
+              path: 'body.prizeBudgetMinor',
+              message: 'Add what each prize costs you before setting a budget',
+              code: 'prize_cost_required',
+            },
+          ],
+          'The budget cannot be set yet.',
+        );
+      }
+      if (existing.some((prize) => (prize.unitCostMinor ?? 0) > budgetMinor)) {
+        throw problem.validation(
+          [
+            {
+              path: 'body.prizeBudgetMinor',
+              message: 'A prize costs more than this budget, so nobody could win it',
+              code: 'prize_cost_over_budget',
+            },
+          ],
+          'The budget is too small.',
+        );
+      }
     }
 
     const [row] = await tx
@@ -505,7 +562,7 @@ export class CampaignsService {
     return campaign;
   }
 
-  /** Adds demo prize stock and play counts (two queries for the whole page). */
+  /** Adds demo prize stock, play counts and budget use (four queries for the whole page). */
   private async decorate(
     tx: Transaction,
     tenantId: string,
@@ -527,11 +584,30 @@ export class CampaignsService {
       .from(gameOutcomes)
       .where(and(eq(gameOutcomes.tenantId, tenantId), inArray(gameOutcomes.campaignId, ids)))
       .groupBy(gameOutcomes.campaignId);
+    const spent = await tx
+      .select({
+        campaignId: prizeBudgetEntries.campaignId,
+        spentMinor: sql<number>`coalesce(sum(${prizeBudgetEntries.amountMinor}), 0)::int`,
+      })
+      .from(prizeBudgetEntries)
+      .where(
+        and(eq(prizeBudgetEntries.tenantId, tenantId), inArray(prizeBudgetEntries.campaignId, ids)),
+      )
+      .groupBy(prizeBudgetEntries.campaignId);
+    const [tenant] = await tx
+      .select({ currency: tenants.currency })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId));
+    const currency = tenant?.currency ?? 'INR';
     return rows.map((row) =>
       toCampaign(
         row,
         prizes.filter((prize) => prize.campaignId === row.id),
         stats.find((stat) => stat.campaignId === row.id),
+        {
+          currency,
+          spentMinor: spent.find((entry) => entry.campaignId === row.id)?.spentMinor ?? 0,
+        },
       ),
     );
   }

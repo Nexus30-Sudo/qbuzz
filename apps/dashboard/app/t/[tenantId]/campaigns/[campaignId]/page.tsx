@@ -32,6 +32,8 @@ import { useParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
 import { LookAndFeelRow } from '../../../../../components/game-setup';
+import { BudgetStatusCard } from '../../../../../components/prize-budget';
+import { formatMoney } from '../../../../../lib/money';
 import { describeEffects } from '../../../../../components/wheel-style-picker';
 import {
   customerUrl,
@@ -209,6 +211,8 @@ export default function CampaignPage() {
 
   const location = locations.data?.items.find((item) => item.id === data.locationId);
   const prizeById = new Map(data.prizes.map((prize) => [prize.id, prize]));
+  // The cost column shows once any prize has a cost (QB-111).
+  const costed = data.prizes.some((prize) => prize.unitCostMinor !== null);
   const odds = oddsOf(data);
   // Wheel colours belong to Spin & Win; the other games get their look with their screens.
   const wheel = data.gameType === 'spin-win' ? data.spinWin : null;
@@ -285,6 +289,11 @@ export default function CampaignPage() {
                     <th scope="col" className="px-5 py-2 font-semibold">
                       Stock left
                     </th>
+                    {costed ? (
+                      <th scope="col" className="px-5 py-2 font-semibold">
+                        Cost each
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -324,6 +333,13 @@ export default function CampaignPage() {
                             ? '—'
                             : `${prize.stockRemaining} of ${prize.stockTotal}`}
                         </td>
+                        {costed ? (
+                          <td className="px-5 py-3 tabular-nums">
+                            {prize?.unitCostMinor === null || prize === undefined
+                              ? '—'
+                              : formatMoney(prize.unitCostMinor, data.budget?.currency)}
+                          </td>
+                        ) : null}
                       </tr>
                     );
                   })}
@@ -402,6 +418,9 @@ export default function CampaignPage() {
               </div>
             </dl>
           </Card>
+          {data.budget === null ? null : (
+            <BudgetStatusCard budget={data.budget} prizes={data.prizes} />
+          )}
           {wheel === null ? (
             data.gameType === 'spin-win' ? null : (
               <Card>

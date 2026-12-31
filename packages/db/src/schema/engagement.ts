@@ -5,7 +5,13 @@
  * Sprint 1 runs demo campaigns only: prizes have simulated stock and no real reward is issued
  * (`demo_mode` is forced true by a check constraint until the reward engine exists, QB-111).
  */
-import { WHEEL_SHINES, WHEEL_STYLES } from '@qbuzz/contracts';
+import {
+  PRIZE_BUDGET_MAX_MINOR,
+  PRIZE_BUDGET_MIN_MINOR,
+  PRIZE_COST_MAX_MINOR,
+  WHEEL_SHINES,
+  WHEEL_STYLES,
+} from '@qbuzz/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -54,6 +60,8 @@ export const campaigns = pgTable(
       ),
     startsAt: tstz('starts_at'),
     endsAt: tstz('ends_at'),
+    /** The most the prizes may cost in all, in minor units of the tenant's currency (QB-111). */
+    prizeBudgetMinor: integer('prize_budget_minor'),
     publishedAt: tstz('published_at'),
     endedAt: tstz('ended_at'),
     version: integer('version').notNull().default(1),
@@ -75,6 +83,12 @@ export const campaigns = pgTable(
       sql.raw(`starts_at is null or ends_at is null or ends_at > starts_at`),
     ),
     check('campaigns_version_check', sql.raw(`version >= 1`)),
+    check(
+      'campaigns_prize_budget_check',
+      sql.raw(
+        `prize_budget_minor is null or prize_budget_minor between ${PRIZE_BUDGET_MIN_MINOR} and ${PRIZE_BUDGET_MAX_MINOR}`,
+      ),
+    ),
     check('campaigns_demo_only_check', sql.raw(`demo_mode`)),
     check(
       'campaigns_appearance_style_check',
@@ -103,6 +117,8 @@ export const campaignPrizes = pgTable(
     name: text('name').notNull(),
     stockTotal: integer('stock_total').notNull(),
     stockRemaining: integer('stock_remaining').notNull(),
+    /** What one costs the business, in minor units; counted against the campaign's budget. */
+    unitCostMinor: integer('unit_cost_minor'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -117,6 +133,10 @@ export const campaignPrizes = pgTable(
     check(
       'campaign_prizes_stock_check',
       sql.raw(`stock_total >= 0 and stock_remaining >= 0 and stock_remaining <= stock_total`),
+    ),
+    check(
+      'campaign_prizes_unit_cost_check',
+      sql.raw(`unit_cost_minor is null or unit_cost_minor between 0 and ${PRIZE_COST_MAX_MINOR}`),
     ),
   ],
 );

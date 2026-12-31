@@ -45,7 +45,7 @@ while Phase 0 is reviewed).
 | QB-108 Game sessions | done (demo scope) | Server-created, pinned to campaign and device, resume after reload, day-bound expiry, forged ids → 404 |
 | QB-109 Outcome service + simulated stock | done | Exactly one outcome per session; retries replay it; demo never issues real rewards |
 | QB-110 Spin & Win renderer | done | Wheel turns to the server's slice; screen-reader announcement; reduced motion; odds and rules visible |
-| QB-111 Reward engine | partial | Row-locked stock with declared fallback; 12 parallel spins on the last unit → 1 winner. Not yet: budget ledger, reservations, real vouchers |
+| QB-111 Reward engine | partial | Row-locked stock with declared fallback; 12 parallel spins on the last unit → 1 winner. Not yet: budget ledger, reservations, real vouchers (budget ledger and vouchers came later: D-043, ADR 0015; reservations wait for QB-129/QB-130) |
 | QB-102 Experience drafts/versions | not started | Campaigns hold the game config directly for now |
 | QB-119 MFA, QB-123 Playwright in CI | not started | Browser journey ran manually (screenshots in `docs/design/sprint-1/`) |
 
@@ -187,3 +187,28 @@ link before and after, opened safely in a new tab; no link when the branch has n
 problems; readable card colours) and 8 dashboard tests (filters, recommend shares that add up to 100, score and
 average labels). A browser journey on production builds covers the owner setting the review link, four phones in three
 styles (one offline at first), the inbox and its filters, and who sees the Feedback menu (`docs/design/feedback/`).
+
+## Sprint 3, part 3 — prize budget (28 Dec 2026)
+
+Next in the plan after private feedback: the rest of the reward engine (QB-111, M07). Branch
+`feat/QB-111-prize-budget`, stacked on PR #6. Server first; the screens are mocked up for the owner before they are
+built (D-021).
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Prize budget and cost per prize | done (server) | Optional budget per campaign; each prize's cost to the business; with a budget every prize needs a cost that fits (D-043) |
+| Budget at play time | done (server) | A prize the rest of the budget cannot pay for gives the "no prize" result, as when stock runs out; no overspend under parallel plays |
+| Budget ledger | done (server) | One append-only entry per voucher with a cost; the spend always matches the vouchers |
+| 100 parallel plays on the last unit | done | Exactly one voucher (the plan's acceptance test) |
+| Reservations that expire | later | Need the claim step (customers verifying to claim), which is set aside (D-036); in scope with QB-129/QB-130 |
+| Budget screens | done | Approved by the owner ("Yes", D-044) and built as mocked up: each prize's cost in every game's setup, the Prize budget card with its estimate, the messages for a missing or too-high cost, and the budget card on the campaign page while it runs and once used up |
+
+**Tests added:** 8 API integration tests (a budget needs every prize's cost, and none above the budget; a budget added
+later is checked against the prizes set, and can be removed; no prize once the next would go over the budget, with the
+ledger matching the vouchers; 30 parallel plays with a budget for 3 give exactly 3; costs recorded without a budget,
+which then limits nothing; a cancelled voucher keeps its cost spent; the ledger cannot be changed or deleted; 100
+parallel plays on the last unit give exactly one voucher). For the screens: 7 dashboard unit tests (rupees typed with
+₹, commas or paise; the cost and budget messages; what the stock is worth; when the budget counts as used up; each
+typed cost sent in paise for every game). A browser journey on production builds covers the owner setting costs and a
+budget, the mistakes the form catches, a sure-win campaign played until its budget is used up, the wheel and the
+boxes, a phone-sized screen, and axe checks on every budget screen (`docs/design/budget/`).

@@ -69,7 +69,7 @@ started: asset uploads.
 ### EP05 Rewards and staff
 | ID | Story | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| QB-111 | Reward engine (M07) | P0 | Prize pools, inventory, budget ledger; conditional UPDATE/row locks; 100 parallel completions on the last unit issue exactly one; reservations expire and release stock |
+| QB-111 | Reward engine (M07) | P0 | Prize pools, inventory, budget ledger; conditional UPDATE/row locks; 100 parallel completions on the last unit issue exactly one; reservations expire and release stock. Budget ledger and the 100-play test done on the server (D-043); the budget screens are approved and built (D-044); reservations come with the claim step (QB-129/QB-130) |
 | QB-112 | Vouchers and claim | P0 | High-entropy opaque voucher tokens; claim into verified wallet where required. *Done in demo scope (PR #4, ADR 0015): issue, show, cancel (D-032). Claim waits for the join options (QB-129)* |
 | QB-113 | Staff redemption (M08) | P0 | Validate shows minimal preview at authorised branches only; redeem atomic with idempotency; replay → "already redeemed"; cashier cannot change value; void requires approval and is audited; reconciliation export. *Done (PR #4): check, redeem, approved undos (counter and dashboard), cancel, rewards report and audited downloads for finance (D-031, D-032). Not yet: alerts on unusual undo counts* |
 | QB-114 | G02 Scratch & Win and G04 Mystery Box | P1 | Same engine, no new reward code; plan's distinctive tests pass. *Done in demo scope (PR #5, D-037 to D-039): rules, settings checks, play, vouchers and stock for both games; the customer screens, the game picker and each game's settings built from the approved mockups* |

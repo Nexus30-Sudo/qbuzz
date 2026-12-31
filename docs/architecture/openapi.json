@@ -7976,6 +7976,36 @@
           "effects"
         ]
       },
+      "CampaignBudget": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "spentMinor": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "remainingMinor": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "currency",
+          "totalMinor",
+          "spentMinor",
+          "remainingMinor"
+        ],
+        "additionalProperties": false
+      },
       "CampaignPrize": {
         "type": "object",
         "properties": {
@@ -7996,13 +8026,26 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "unitCostMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "name",
           "stockTotal",
-          "stockRemaining"
+          "stockRemaining",
+          "unitCostMinor"
         ],
         "additionalProperties": false
       },
@@ -8265,6 +8308,18 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "prizeBudgetMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 1000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "appearance": {
             "$ref": "#/components/schemas/CampaignAppearanceInput"
           },
@@ -8333,6 +8388,18 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "prizeBudgetMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 1000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "appearance": {
             "$ref": "#/components/schemas/CampaignAppearanceInput"
           },
@@ -8387,6 +8454,18 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "prizeBudgetMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 1000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "appearance": {
             "$ref": "#/components/schemas/CampaignAppearanceInput"
@@ -9352,6 +9431,16 @@
               "$ref": "#/components/schemas/CampaignPrize"
             }
           },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "appearance": {
             "$ref": "#/components/schemas/CampaignAppearance"
           },
@@ -9410,6 +9499,7 @@
           "publishedAt",
           "endedAt",
           "prizes",
+          "budget",
           "appearance",
           "stats",
           "version",
@@ -9858,6 +9948,18 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000
+          },
+          "unitCostMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10790,6 +10892,16 @@
               "$ref": "#/components/schemas/CampaignPrize"
             }
           },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "appearance": {
             "$ref": "#/components/schemas/CampaignAppearance"
           },
@@ -10848,6 +10960,7 @@
           "publishedAt",
           "endedAt",
           "prizes",
+          "budget",
           "appearance",
           "stats",
           "version",
@@ -11114,6 +11227,16 @@
               "$ref": "#/components/schemas/CampaignPrize"
             }
           },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "appearance": {
             "$ref": "#/components/schemas/CampaignAppearance"
           },
@@ -11172,6 +11295,7 @@
           "publishedAt",
           "endedAt",
           "prizes",
+          "budget",
           "appearance",
           "stats",
           "version",
@@ -11595,6 +11719,18 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "prizeBudgetMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 1000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "spinWin": {
             "$ref": "#/components/schemas/SpinWinSetup"

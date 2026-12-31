@@ -38,6 +38,17 @@ the server, and never hand out more prizes than exist, including when many peopl
 - The test suite proves the main guarantees: one outcome per session, retries replay it, another
   device cannot use a session, and 12 parallel spins on the last unit produce exactly one winner.
 
+## Amendment (2026-12-28): the prize budget (QB-111, D-043)
+
+- The same lock covers the budget. After the campaign's prize rows are locked, the play reads the
+  campaign's spend (the sum of its `prize_budget_entries`); a drawn prize that would take the spend
+  over `campaigns.prize_budget_minor` counts as out of stock, so the declared fallback applies.
+- When a voucher is issued for a prize with a cost, one ledger entry is written in the same
+  transaction (unique per voucher; append-only for the runtime role). Because every play of the
+  campaign waits on the same rows, two plays can never both spend the budget's last amount.
+- Tested: 30 parallel plays with a budget for 3 prizes give exactly 3, and 100 parallel plays on the
+  last unit give exactly one voucher.
+
 ## Alternatives considered
 
 - **Tenant id in public URLs:** simpler, but exposes ids and invites tampering; rejected.

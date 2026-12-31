@@ -12,7 +12,7 @@
  * - demo only, like outcomes: real-value vouchers wait for customer verification (GAP-01/02, R-14).
  * - a cancelled voucher records who cancelled it, when and why (migration 0007); it stays on file.
  */
-import { VOUCHER_CANCEL_REASONS } from '@qbuzz/contracts';
+import { PRIZE_COST_MAX_MINOR, VOUCHER_CANCEL_REASONS } from '@qbuzz/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -226,5 +226,54 @@ export const redemptionVoidRequests = pgTable(
       sql.raw(`decision_note is null or char_length(decision_note) between 1 and 300`),
     ),
     check('redemption_void_requests_version_check', sql.raw(`version >= 1`)),
+  ],
+);
+
+/**
+ * The prize budget ledger (QB-111): one entry per voucher whose prize has a cost, written in the same
+ * transaction as the voucher. A campaign's spend is the sum of its entries, so it always reconciles
+ * with the vouchers; the play that would take it over the budget gets the "no prize" result instead.
+ * Append-only for the runtime role (no UPDATE, DELETE or TRUNCATE; triggers too). A cancelled voucher
+ * keeps its entry, as it keeps its stock.
+ */
+export const prizeBudgetEntries = pgTable(
+  'prize_budget_entries',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    campaignId: uuid('campaign_id').notNull(),
+    prizeId: uuid('prize_id').notNull(),
+    issuedRewardId: uuid('issued_reward_id').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('prize_budget_entries_tenant_id_id_key').on(t.tenantId, t.id),
+    // One entry per voucher, so a retry can never charge the budget twice.
+    unique('prize_budget_entries_issued_reward_key').on(t.issuedRewardId),
+    foreignKey({
+      name: 'prize_budget_entries_campaign_fk',
+      columns: [t.tenantId, t.campaignId],
+      foreignColumns: [campaigns.tenantId, campaigns.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'prize_budget_entries_prize_fk',
+      columns: [t.tenantId, t.prizeId],
+      foreignColumns: [campaignPrizes.tenantId, campaignPrizes.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'prize_budget_entries_reward_fk',
+      columns: [t.tenantId, t.issuedRewardId],
+      foreignColumns: [issuedRewards.tenantId, issuedRewards.id],
+    }).onDelete('restrict'),
+    index('prize_budget_entries_campaign_idx').on(t.tenantId, t.campaignId),
+    check(
+      'prize_budget_entries_amount_check',
+      sql.raw(`amount_minor between 0 and ${PRIZE_COST_MAX_MINOR}`),
+    ),
+    check('prize_budget_entries_currency_check', sql.raw(`currency ~ '^[A-Z]{3}$'`)),
   ],
 );

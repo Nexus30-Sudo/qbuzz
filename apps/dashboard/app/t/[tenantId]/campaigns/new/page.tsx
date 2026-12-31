@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ChanceEditor } from '../../../../../components/chance-editor';
+import { PrizeBudgetCard } from '../../../../../components/prize-budget';
 import {
   BoxCountField,
   GAME_STYLE_MOODS,
@@ -54,6 +55,7 @@ import {
   type Page,
   type SliceDraft,
 } from '../../../../../lib/campaigns';
+import { budgetProblem, costProblem, parseMoney } from '../../../../../lib/money';
 
 const MIN_SLICES = 4;
 const MAX_SLICES = 12;
@@ -88,6 +90,11 @@ export default function NewCampaignPage() {
     shine: 'glossy',
   }));
   const [showStyles, setShowStyles] = useState(false);
+  // The prize budget (QB-111): off by default; on, every prize needs its cost.
+  const [budgetOn, setBudgetOn] = useState(false);
+  const [budget, setBudget] = useState('');
+  /** After a try, what was typed is checked as it changes, so a fixed field clears at once. */
+  const [tried, setTried] = useState(false);
   // One key per attempt: a double-click or retry cannot create two campaigns.
   const [idempotencyKey, setIdempotencyKey] = useState(() => api.newIdempotencyKey());
   const [busy, setBusy] = useState(false);
@@ -106,8 +113,37 @@ export default function NewCampaignPage() {
       : '';
   const locationName = activeLocations.find((item) => item.id === chosenLocation)?.name ?? '';
   const field = FIELD[game];
+  // A prize's cost error belongs beside that prize, not in the list above the rows.
+  const costPath = new RegExp(
+    `^body\\.${field}\\.(?:slices|results)\\.(\\d+)\\.prize\\.unitCostMinor$`,
+  );
   const gameErrors =
-    error?.problem?.errors?.filter((item) => item.path.startsWith(`body.${field}`)) ?? [];
+    error?.problem?.errors?.filter(
+      (item) => item.path.startsWith(`body.${field}`) && !costPath.test(item.path),
+    ) ?? [];
+  const budgetMinor = parseMoney(budget);
+  const costErrors = new Map<number, string>();
+  for (const item of error?.problem?.errors ?? []) {
+    const index = costPath.exec(item.path)?.[1];
+    if (index !== undefined) costErrors.set(Number(index), item.message);
+  }
+  if (tried) {
+    rows.forEach((row, index) => {
+      if (row.prizeName.trim() === '') return;
+      const typed = costProblem(row.cost, budgetOn);
+      const cost = parseMoney(row.cost);
+      const tooDear =
+        budgetOn && budgetMinor !== null && cost !== null && cost > budgetMinor
+          ? 'This prize costs more than the whole budget, so nobody could win it'
+          : undefined;
+      const problem = typed ?? tooDear;
+      if (problem === undefined) costErrors.delete(index);
+      else costErrors.set(index, problem);
+    });
+  }
+  const budgetError = budgetOn
+    ? ((tried ? budgetProblem(budget) : undefined) ?? error?.fieldError('body.prizeBudgetMinor'))
+    : undefined;
   const previewGame: PreviewGame =
     game === 'spin-win'
       ? { type: game, spinDurationMs: DEFAULT_SPIN_DURATION_MS }
@@ -125,14 +161,33 @@ export default function NewCampaignPage() {
       : { gameType: game, mysteryBox: { ...chances, boxCount } };
   }
 
+  /** What was typed for costs and the budget, checked before anything is sent. */
+  function typedProblems(): boolean {
+    const costs = rows.some(
+      (row) =>
+        row.prizeName.trim() !== '' &&
+        (costProblem(row.cost, budgetOn) !== undefined ||
+          (budgetOn && budgetMinor !== null && (parseMoney(row.cost) ?? 0) > budgetMinor)),
+    );
+    return costs || (budgetOn && budgetProblem(budget) !== undefined);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setTried(true);
+    if (typedProblems()) return;
     setBusy(true);
     setError(null);
     try {
       const campaign = await api.post<Campaign>(
         `/v1/tenants/${tenantId}/campaigns`,
-        { name, locationId: chosenLocation, ...settings(), appearance },
+        {
+          name,
+          locationId: chosenLocation,
+          ...settings(),
+          ...(budgetOn && budgetMinor !== null ? { prizeBudgetMinor: budgetMinor } : {}),
+          appearance,
+        },
         { idempotencyKey },
       );
       router.push(`/t/${tenantId}/campaigns/${campaign.id}`);
@@ -211,6 +266,12 @@ export default function NewCampaignPage() {
               {error.message}
             </Alert>
           ) : null}
+          {costErrors.size > 0 ? (
+            <Alert tone="danger" title="Not saved yet">
+              {costErrors.size === 1 ? 'One prize needs' : `${costErrors.size} prizes need`} a look.
+              The budget is kept as you typed it.
+            </Alert>
+          ) : null}
           <Card>
             <CardHeader
               title="Choose a game"
@@ -274,6 +335,7 @@ export default function NewCampaignPage() {
                   fallbackError={error?.fieldError('body.spinWin.fallbackSliceId')}
                   errors={gameErrors}
                   errorTitle="Check the wheel"
+                  costs={{ required: budgetOn, errors: costErrors }}
                 />
               </div>
             </Card>
@@ -316,6 +378,7 @@ export default function NewCampaignPage() {
                   errors={gameErrors}
                   errorTitle={game === 'scratch-win' ? 'Check the card' : 'Check the boxes'}
                   stacked
+                  costs={{ required: budgetOn, errors: costErrors }}
                 />
                 {game === 'mystery-box' ? (
                   <Alert tone="info" title="Every box has the same chances">
@@ -326,6 +389,15 @@ export default function NewCampaignPage() {
               </div>
             </Card>
           )}
+
+          <PrizeBudgetCard
+            on={budgetOn}
+            onToggle={setBudgetOn}
+            budget={budget}
+            onBudgetChange={setBudget}
+            error={budgetError}
+            rows={rows}
+          />
 
           {game === 'scratch-win' ? (
             <Card>
