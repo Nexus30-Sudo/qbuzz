@@ -1,6 +1,6 @@
 # Hand-off notes
 
-Last updated: 27 Dec 2026 (Sprint 3). Read with [AGENTS.md](../AGENTS.md).
+Last updated: 1 Jan 2027 (Sprint 3). Read with [AGENTS.md](../AGENTS.md).
 
 ## State in one paragraph
 
@@ -49,8 +49,9 @@ Sprint 3, part 3 is stacked on PR #6 (PR #7, branch `feat/QB-111-prize-budget`):
 may have a budget and each prize its cost to the business; a prize the rest of the budget cannot pay for gives the
 "no prize" result, as when stock runs out, with no overspend under parallel plays; every voucher with a cost has one
 append-only ledger entry. The plan's acceptance test now passes: 100 parallel plays on the last unit give exactly one
-voucher. Reservations that expire wait for the claim step (QB-129/QB-130). The server side is built and tested; the
-four budget screens are mocked up on the canvas and wait for the owner's approval.
+voucher. Reservations that expire wait for the claim step (QB-129/QB-130). The owner approved the four budget screens
+and they are built (D-044): each prize's cost and the Prize budget card with its estimate when setting up any game, the
+messages for a missing or too-high cost, and the budget on the campaign page while it runs and once used up.
 
 ## Where things are
 
@@ -126,17 +127,18 @@ See `docs/deployment/deployment-guide.md`. Short version: `pnpm install`, Postgr
   it on request, come with the privacy work before real customers (DEP-06). Feedback from demo campaigns is not marked
   as practice in the inbox.
 - Wheel sound and vibration were checked in code and headless Chrome, not yet on real phones.
+- A prize budget, like every campaign setting, is set while the campaign is a draft: to give more prizes once it is
+  used up, the owner ends the campaign and starts a new one (D-043). The spend shows per campaign only; a report across
+  campaigns can come later from the same ledger.
 
 ## Next tasks (in order)
 
 1. Owner reviews PR #1 (Phase 0 gate), PR #2 (Sprint 1), PR #3 (wheel styles), PR #4 (vouchers and redemption),
    PR #5 (Scratch & Win and Mystery Box), PR #6 (private feedback) and PR #7 (prize budget); fix anything the reviews
    find.
-2. Owner approves the prize budget mockups (canvas row "Prize budget · dashboard"); then build them on PR #7: the
-   cost per prize and the budget card when setting up a game, the budget on the campaign page.
-3. Merge PR #1, then #2 to #7 in order (GitHub retargets each to the branch below once that one is merged and
+2. Merge PR #1, then #2 to #7 in order (GitHub retargets each to the branch below once that one is merged and
    deleted).
-4. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
+3. When the owner resumes it (D-036): open campaigns with real prizes first (no provider needed), then the WhatsApp,
    SMS and e-mail codes as the owner's accounts become ready (QB-129, QB-130).
-5. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
-6. Then Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).
+4. Once hosted: try the counter and the new games on real phones (Android and iPhone camera scan, installing) before a pilot.
+5. Then Playwright in CI (QB-123) and the schedule UI. MFA (QB-119) only when the owner asks (D-040).

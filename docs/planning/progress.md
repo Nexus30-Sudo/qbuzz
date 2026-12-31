@@ -2,6 +2,21 @@
 
 Newest first. Every entry states what was verified and how.
 
+## 2027-01-01 — Prize budget screens built (owner approved the mockups)
+
+**Summary:** The owner approved the four mockups ("Yes", D-044). When setting up any game, each prize now has a
+"What one costs you" field, and a Prize budget card can be switched on: the most to spend on prizes, with an estimate
+of what all the stock is worth and whether the budget runs out first. A missing cost, a cost above the whole budget or
+an unusable budget is named beside the field, and nothing is saved until it is fixed. The campaign page shows each
+prize's cost and how much of the budget is used; once the money left cannot pay for any prize still in stock, it says
+"Used up" and explains why customers now get "Better luck next time". Screenshots in `docs/design/budget/`.
+
+| Check | Result |
+| --- | --- |
+| `pnpm check` (format, lint, typecheck, unit tests, build) | pass: 38/38 tasks (dashboard 29 tests, 7 new) |
+| Integration tests (real PostgreSQL) | 161 pass: api 136, db 20, worker 5 (no server change since the previous entry) |
+| Browser journey `budget.mjs` (production builds) | all 7 steps pass; no console errors except the expected 401 session check; axe-core: no WCAG 2.2 A/AA problems on the budget screens, phone included |
+
 ## 2026-12-28 — Prize budget: server side (QB-111)
 
 **Summary:** Next in the plan: the rest of the reward engine. A campaign can now have a prize budget, and each prize
